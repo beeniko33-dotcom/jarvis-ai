@@ -12,9 +12,9 @@ class CloudflareJarvisMobileApiContractTests(unittest.TestCase):
     def test_mobile_routes_match_flutter_client(self):
         for route in ('"/healthz"', '"/command"', '"/conversation"', '"/diagnostic"'):
             self.assertIn(route, self.worker)
-        self.assertIn("Uri.parse('\$_baseUrl/healthz')", self.flutter)
-        self.assertIn("Uri.parse('\$_baseUrl/command')", self.flutter)
-        self.assertIn("Uri.parse('\$_baseUrl/conversation')", self.flutter)
+        self.assertIn("Uri.parse('$_baseUrl/healthz')", self.flutter)
+        self.assertIn("Uri.parse('$_baseUrl/command')", self.flutter)
+        self.assertIn("Uri.parse('$_baseUrl/conversation')", self.flutter)
 
     def test_private_routes_require_long_bearer_secret(self):
         self.assertIn("function authorized(request: Request, env: Env)", self.worker)
