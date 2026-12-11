@@ -12,16 +12,26 @@ try:
 except ImportError:
     PSUTIL_AVAILABLE = False
 
-from core.memory import VectorMemory
+try:
+    from core.memory import VectorMemory
+except Exception:
+    VectorMemory = None
 from core.brain import AdvancedBrain
 from optimizer import Optimizer
 
 class SelfAwareAgent:
     def __init__(self):
         self.memory = []
-        self.vector_memory = VectorMemory()
         self.optimizer = Optimizer()
         self.brain = AdvancedBrain()
+        self.vector_memory = None
+        self.memory_error = None
+        if VectorMemory is not None:
+            try:
+                self.vector_memory = VectorMemory()
+            except Exception as exc:
+                self.memory_error = type(exc).__name__
+                self.optimizer.log_error(exc)
 
     def speak(self, text):
         print("JARVIS:", text)
@@ -93,5 +103,10 @@ class SelfAwareAgent:
                 response = "The local language-model client is not installed. No generated answer is available."
         
         self.memory.append({"cmd": cmd, "response": response})
-        self.vector_memory.add(f"User: {cmd} | Jarvis: {response}")
+        if self.vector_memory is not None:
+            try:
+                self.vector_memory.add(f"User: {cmd} | Jarvis: {response}")
+            except Exception as exc:
+                self.memory_error = type(exc).__name__
+                self.optimizer.log_error(exc)
         return response
