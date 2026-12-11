@@ -151,7 +151,7 @@ async def receive_command(payload: CommandRequest, _: None = Depends(_require_au
         raise HTTPException(status_code=422, detail="Command cannot be empty.")
 
     # Never represent unimplemented integrations as live capabilities.
-    if any(term in lowered for term in ("forex", "trade", "trading", "eurusd", "gbpusd", "usdjpy")):
+    if any(term in lowered for term in ("forex", "trade", "trading", "eurusd", "gbpusd", "usdjpy", "gold")):
         return {"response": "Forex intelligence is disabled until a verified market-data provider and tested paper-trading boundary are configured. No signal or trade was generated."}
     if any(term in lowered for term in ("device", "control", "execute", "lights", "thermostat", "lock", "tv")):
         return {"response": "Device automation is disabled until an authenticated device connector and explicit approval workflow are configured. No action was taken."}
