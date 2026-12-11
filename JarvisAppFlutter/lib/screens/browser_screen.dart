@@ -48,14 +48,14 @@ class _BrowserScreenState extends State<BrowserScreen> {
     final raw = _address.text.trim();
     if (raw.isEmpty) return;
     Uri? uri;
-    if (raw.contains(RegExp(r'\\s')) || (!raw.contains('.') && !raw.contains('/'))) {
+    if (raw.contains(RegExp(r'\s')) || (!raw.contains('.') && !raw.contains('/'))) {
       uri = Uri.https('www.google.com', '/search', {'q': raw});
     } else if (raw.startsWith('http://') || raw.startsWith('https://')) {
       uri = Uri.tryParse(raw);
     } else {
       uri = Uri.tryParse('https://$raw');
     }
-    if (!const ['http', 'https'].contains(uri.scheme)) {
+    if (uri == null || !const ['http', 'https'].contains(uri.scheme)) {
       setState(() => _error = 'Only HTTP and HTTPS websites are supported.');
       return;
     }
