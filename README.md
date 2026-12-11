@@ -82,7 +82,7 @@ python -m compileall -q api core optimizer.py main.py
 
 - Browser HUD: served by the FastAPI application.
 - Electron: `cd web && npm install && npm start`; start the API first. Set `JARVIS_WEB_URL` if the API is not at the local default.
-- Android: run `bash bootstrap_mobile.sh`, then `cd JarvisAppFlutter && flutter pub get && flutter build apk --release --split-per-abi`.
+- Android: run `bash bootstrap_mobile.sh`, then `cd JarvisAppFlutter && flutter pub get && flutter build apk --release --split-per-abi`. The Android emulator default is `http://10.0.2.2:8000`; physical devices should use HTTPS.
 - iOS: run `bash bootstrap_mobile.sh`, then build on macOS with Xcode and Apple signing. CI produces an unsigned iOS app artifact.
 - iOS local release builds require macOS/Xcode and Apple signing. CI compiles an unsigned iOS app artifact only.
 
