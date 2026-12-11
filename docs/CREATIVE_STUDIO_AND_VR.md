@@ -24,6 +24,8 @@ All routes below require the same bearer token as the private JARVIS API.
 - `POST /creative/avatars/{jarvis|niko}/proposals`
 - `POST /creative/avatars/{jarvis|niko}/proposals/{proposal_id}/approve`
 - `POST /creative/video-jobs`
+- `POST /creative/video-jobs/{job_id}/approve`
+- `POST /creative/video-jobs/{job_id}/cancel`
 - `GET /creative/video-jobs?limit=20`
 - `POST /creative/worlds`
 - `GET /creative/worlds/{world_id}`
