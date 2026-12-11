@@ -39,7 +39,7 @@ class _ContentStudioScreenState extends State<ContentStudioScreen> {
       else if (lower.contains('code spec') || lower.contains('specification')) _type = 'Code specification';
       else _type = 'Social post';
       _topic.text = prompt
-          .replaceFirst(RegExp(r'^(please\\s+)?(create|write|draft|make|generate|build)\\s+(me\\s+)?', caseSensitive: false), '')
+          .replaceFirst(RegExp(r'^(please\s+)?(create|write|draft|make|generate|build)\s+(me\s+)?', caseSensitive: false), '')
           .trim();
       if (_topic.text.isEmpty) _topic.text = prompt;
       WidgetsBinding.instance.addPostFrameCallback((_) {
