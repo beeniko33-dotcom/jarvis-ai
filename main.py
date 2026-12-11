@@ -12,7 +12,6 @@ import json
 import sys
 sys.path.append('.')
 
-from core.agent import JarvisAgents
 from core.memory import VectorMemory
 from core.brain import AdvancedBrain
 from optimizer import Optimizer
@@ -51,7 +50,6 @@ class SelfAwareAgent:
         self.vector_memory = VectorMemory()
         self.performance_log = []
         self.tts_engine = pyttsx3.init()
-        self.agents = JarvisAgents()
         self.optimizer = Optimizer()
         self.brain = AdvancedBrain()
 
@@ -72,11 +70,11 @@ class SelfAwareAgent:
             return None
 
     def self_reflect(self, cmd, response):
+        # Record activity only; response length is not a quality metric and
+        # this routine never changes source code or runtime permissions.
         self.performance_log.append({"cmd": cmd, "response": response, "time": time.time()})
-        if len(self.performance_log) > 10:
-            success_rate = sum(1 for log in self.performance_log[-10:] if len(log["response"]) > 20) / 10
-            if success_rate < 0.7:
-                self.optimizer.reflect_and_improve(response)
+        if len(self.performance_log) > 100:
+            self.performance_log = self.performance_log[-100:]
 
     def process_command(self, cmd):
         context = self.memory.get_context()
@@ -118,13 +116,7 @@ class SelfAwareAgent:
         elif "shutdown" in cmd_lower or "reboot" in cmd_lower:
             response = "System control command acknowledged but safety protocol prevents actual shutdown."
         elif "search" in cmd_lower or "research" in cmd_lower or "news" in cmd_lower:
-            try:
-                crew = self.agents.create_crew(cmd)
-                result = crew.kickoff()
-                response = str(result)
-            except Exception as e:
-                self.optimizer.log_error(e)
-                response = "Live research is unavailable: no verified search provider is configured. No live sources were queried."
+            response = "Live research is unavailable: no verified search provider is configured. No live sources were queried."
         else:
             # LLM fallback for everything else
             try:
@@ -148,7 +140,7 @@ class JarvisApp:
         # Recommend selecting external mic index for Bluetooth
 
     def run(self):
-        self.agent.speak("Jarvis online. Self-aware, multi-agent, with vector memory and optimization. Say Jarvis.")
+        self.agent.speak("JARVIS online. Local assistant ready; unconfigured integrations remain disabled. Say Jarvis.")
         while True:
             cmd = self.agent.listen()  # Extend for device selection UI later
             if cmd and "jarvis" in cmd:
