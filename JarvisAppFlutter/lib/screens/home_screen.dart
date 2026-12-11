@@ -125,6 +125,19 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     }
   }
 
+  Future<void> _testConnection() async {
+    try {
+      await ApiService.setBaseUrl(_baseUrlController.text);
+      final result = await ApiService().checkConnection();
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(result)));
+      if (mounted) unawaited(ref.read(assistantProvider.notifier).loadConversation());
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.toString().replaceFirst('Exception: ', ''))),
+      );
+    }
+  }
+
   void _saveEndpoint(String value) {
     try {
       ApiService.setBaseUrl(value);
@@ -227,10 +240,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             style: const TextStyle(color: Colors.white),
                             decoration: const InputDecoration(
                               labelText: 'JARVIS API URL',
-                              hintText: 'https://your-api.example',
+                              hintText: 'https://your-deployed-api.example',
                               labelStyle: TextStyle(color: Colors.white70),
                             ),
                             onSubmitted: _saveEndpoint,
+                          ),
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: TextButton.icon(
+                              onPressed: _testConnection,
+                              icon: const Icon(Icons.wifi_tethering),
+                              label: const Text('Test API connection'),
+                            ),
                           ),
                           TextField(
                             controller: _tokenController,
@@ -250,7 +271,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           const Align(
                             alignment: Alignment.centerLeft,
                             child: Text(
-                              'The token stays in memory for this app session only.',
+                              'Use your deployed HTTPS API address. Emulator-only 10.0.2.2 will not work on a physical phone. The token stays in memory for this app session only.',
                               style: TextStyle(
                                 color: Colors.white54,
                                 fontSize: 12,
