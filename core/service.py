@@ -56,27 +56,13 @@ class SelfAwareAgent:
     def process_command(self, cmd):
         cmd_lower = cmd.lower()
         
-        # Route to HackingBrain for pentesting commands
-        if "nmap" in cmd_lower or "whois" in cmd_lower or "nikto" in cmd_lower or "msfconsole" in cmd_lower:
-            if self.hacking:
-                # Auto-switch module based on tool
-                if "nmap" in cmd_lower or "nikto" in cmd_lower:
-                    self.hacking.current_module = "scan"
-                elif "whois" in cmd_lower or "theharvester" in cmd_lower:
-                    self.hacking.current_module = "recon"
-                elif "msfconsole" in cmd_lower or "exploit" in cmd_lower:
-                    self.hacking.current_module = "exploit"
-                response = self.hacking.execute(cmd.replace("hacking", "").strip() or "help")
-                return response if response else "Hacking module ready."
-        # General hacking commands
-        if "exploit" in cmd_lower or cmd_lower.startswith("hacking"):
-            if self.hacking:
-                response = self.hacking.execute(cmd.replace("hacking", "").strip() or "help")
-                return response if response else "Hacking module ready."
-        if "forex" in cmd_lower or "trade" in cmd_lower or "trading" in cmd_lower or "eurusd" in cmd_lower or "gbpusd" in cmd_lower or "usdjpy" in cmd_lower:
-            response = self.brain.process_command(cmd)
-        elif "device" in cmd_lower or "control" in cmd_lower or "execute" in cmd_lower or "lights" in cmd_lower or "thermostat" in cmd_lower:
-            response = self.brain.process_command(cmd)
+        # API and desktop runtime do not execute arbitrary security tools.
+        if any(term in cmd_lower for term in ("nmap", "whois", "nikto", "msfconsole", "exploit", "hacking", "theharvester")):
+            return "Security-tool execution is disabled. No command was executed."
+        if any(term in cmd_lower for term in ("forex", "trade", "trading", "eurusd", "gbpusd", "usdjpy", "gold")):
+            return "Forex intelligence is disabled until verified market data is connected. No signal or trade was generated."
+        elif any(term in cmd_lower for term in ("device", "control", "execute", "lights", "thermostat", "tv", "lock")):
+            return "Device automation is not connected to an authenticated approval workflow. No device action was taken."
         elif "time" in cmd_lower or "clock" in cmd_lower:
             response = f"The current time is {datetime.now().strftime('%I:%M %p')}."
         elif "date" in cmd_lower:
@@ -102,7 +88,7 @@ class SelfAwareAgent:
                 response = str(result)
             except Exception as e:
                 self.optimizer.log_error(e)
-                response = "Research initiated via agents."
+                response = "Web research is unavailable: no verified search provider or agent runtime is configured. No live sources were queried."
         elif "learn" in cmd_lower or "remember" in cmd_lower:
             response = self.brain.process_command(cmd)
         elif "who are you" in cmd_lower or "yourself" in cmd_lower:
