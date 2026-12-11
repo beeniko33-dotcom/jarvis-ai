@@ -101,3 +101,6 @@ python -m compileall -q api core optimizer.py main.py jarvis_standalone.py
 ## Security and release gates
 
 See [docs/SECURITY_AND_RUNBOOK.md](docs/SECURITY_AND_RUNBOOK.md). No deployment, live trading, payment processing, or paid provider activation is performed by repository changes.
+
+
+Niko-to-JARVIS avatar proposals require the matching `JARVIS_NIKO_BRIDGE_SECRET` on the JARVIS server and `JARVIS_CREATIVE_BRIDGE_URL` plus `JARVIS_CREATIVE_BRIDGE_SECRET` in Niko's Supabase Edge Function secrets. Use a unique random secret of at least 32 characters, provision it only server-side, and see [docs/CREATIVE_STUDIO_AND_VR.md](docs/CREATIVE_STUDIO_AND_VR.md). The bridge only submits owner-reviewable proposals.
