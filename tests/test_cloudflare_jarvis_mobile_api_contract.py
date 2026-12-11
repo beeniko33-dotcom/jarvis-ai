@@ -7,10 +7,11 @@ class CloudflareJarvisMobileApiContractTests(unittest.TestCase):
     def setUpClass(cls):
         cls.worker = Path("cloudflare/jarvis-mobile-api/src/index.ts").read_text()
         cls.schema = Path("cloudflare/jarvis-mobile-api/migrations/0001_messages.sql").read_text()
+        cls.pairing_schema = Path("cloudflare/jarvis-mobile-api/migrations/0002_pairing_codes.sql").read_text()
         cls.flutter = Path("JarvisAppFlutter/lib/services/api_service.dart").read_text()
 
     def test_mobile_routes_match_flutter_client(self):
-        for route in ('"/healthz"', '"/command"', '"/conversation"', '"/diagnostic"'):
+        for route in ('"/healthz"', '"/command"', '"/conversation"', '"/diagnostic"', '"/pair"'):
             self.assertIn(route, self.worker)
         self.assertIn("Uri.parse('$_baseUrl/healthz')", self.flutter)
         self.assertIn("Uri.parse('$_baseUrl/command')", self.flutter)
@@ -26,6 +27,12 @@ class CloudflareJarvisMobileApiContractTests(unittest.TestCase):
         self.assertIn("env.AI.run", self.worker)
         self.assertIn("CREATE TABLE IF NOT EXISTS messages", self.schema)
         self.assertIn("CHECK (role IN ('user', 'assistant'))", self.schema)
+
+    def test_pairing_codes_are_hashed_single_use_and_expiring(self):
+        self.assertIn("async function sha256Hex", self.worker)
+        self.assertIn("UPDATE pairing_codes SET used = 1", self.worker)
+        self.assertIn("expires_at > datetime('now')", self.worker)
+        self.assertIn("CREATE TABLE IF NOT EXISTS pairing_codes", self.pairing_schema)
 
     def test_execution_boundaries_fail_closed(self):
         self.assertIn("Forex execution is disabled", self.worker)
