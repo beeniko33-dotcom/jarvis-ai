@@ -68,6 +68,7 @@ docker run --rm -p 8000:8000 \
   -e JARVIS_API_TOKEN="$JARVIS_API_TOKEN" \
   -e JARVIS_CHROMA_PATH=/data/chroma_db \
   -e JARVIS_KNOWLEDGE_PATH=/data/jarvis_brain.json \
+  -e JARVIS_CONVERSATIONS_DB=/data/conversations.sqlite3 \
   jarvis-ai
 # Use this same shell's $JARVIS_API_TOKEN as the HUD/API bearer token.
 ```
