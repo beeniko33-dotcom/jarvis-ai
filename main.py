@@ -83,7 +83,6 @@ class SelfAwareAgent:
         if len(self.performance_log) > 10:
             success_rate = sum(1 for log in self.performance_log[-10:] if len(log["response"]) > 20) / 10
             if success_rate < 0.7:
-                self.speak("Initiating self-optimization cycle.")
                 self.optimizer.reflect_and_improve(response)
 
     def process_command(self, cmd):
@@ -93,11 +92,9 @@ class SelfAwareAgent:
 
         cmd_lower = cmd.lower()
         
-        # Route to AdvancedBrain for forex, device, learn commands
-        if "hacking" in cmd_lower or "recon" in cmd_lower or "exploit" in cmd_lower or cmd_lower.startswith("nmap") or cmd_lower.startswith("msf"):
-            if self.hacking:
-                response = self.hacking.execute(cmd)
-                return response if response else "Hacking module processed."
+        # Fail closed for tools that have no authenticated connector or approval workflow.
+        if any(term in cmd_lower for term in ("hacking", "recon", "exploit", "nmap", "msf", "nikto", "whois")):
+            return "Security-tool execution is disabled. No command was executed."
         if any(kw in cmd_lower for kw in ["forex", "trade", "trading", "eurusd", "gbpusd", "usdjpy", "device", "execute", "learn ", "control "]):
             response = self.brain.process_command(cmd)
         elif "time" in cmd_lower or "clock" in cmd_lower:
@@ -111,10 +108,10 @@ class SelfAwareAgent:
         elif "joke" in cmd_lower:
             response = "Why did the AI go to therapy? Too many unresolved issues! Haha."
         elif "weather" in cmd_lower:
-            response = "Weather integration pending. For now: Clear skies with a 100% chance of assistance."
+            response = "Weather integration is unavailable: no verified weather provider is configured."
         elif "optimize" in cmd_lower or "improve" in cmd_lower or "self" in cmd_lower:
             self.optimizer.reflect_and_improve("User requested optimization")
-            response = "Self-optimization cycle initiated. Performance logs analyzed and improvements applied."
+            response = "Performance review recorded. JARVIS does not modify its own code automatically."
         elif "switch mic" in cmd_lower or "microphone" in cmd_lower:
             response = "Available microphones listed in console. Say 'use mic X' to switch."
         elif "reminder" in cmd_lower or "todo" in cmd_lower:
