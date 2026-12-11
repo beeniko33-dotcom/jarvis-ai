@@ -82,8 +82,7 @@ class AdvancedBrain:
         if lowered.startswith("remember "):
             item = text[len("remember "):].strip()
             if item:
-                self.knowledge_base[datetime.now().astimezone().isoformat()] = item
-                self._save_knowledge()
+                self._store_knowledge(item)
                 return "Saved that note to local JARVIS knowledge."
         if "remember" in lowered:
             return f"JARVIS has {len(self.knowledge_base)} locally stored knowledge entries."
