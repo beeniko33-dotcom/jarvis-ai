@@ -11,7 +11,7 @@ class ApiService {
 
   static const String _defaultUrl = String.fromEnvironment(
     'JARVIS_API_URL',
-    defaultValue: 'https://jarvis-mobile-api.beeniko33.workers.dev',
+    defaultValue: 'http://127.0.0.1:8765',
   );
   static String _baseUrl = _defaultUrl;
   static String _bearerToken = '';
