@@ -6,7 +6,7 @@ JARVIS is a local-first personal assistant prototype with a Python runtime, Fast
 
 - Python assistant runtime with optional local Ollama inference.
 - FastAPI command bridge and public liveness endpoint.
-- SQLite-backed persistent single-user conversation history, restored by the browser HUD and available as model context.
+- SQLite-backed persistent single-user conversation history, restored by the browser HUD and Flutter client and available as model context.
 - Local ChromaDB-backed semantic memory adapter.
 - Browser HUD with real API diagnostics and optional bearer-token entry.
 - Electron shell with renderer isolation and same-origin navigation restrictions.
@@ -37,7 +37,7 @@ uvicorn api.bridge:app --host 127.0.0.1 --port 8000
 
 Open http://127.0.0.1:8000. The development server is intended for localhost only. The public `/healthz` endpoint reports liveness; `/diagnostic`, `/command`, and `/conversation` require a bearer token when one is configured.
 
-For local Ollama chat, install Ollama separately, pull the configured model (default `llama3`), and start the Ollama service. The API will truthfully report a degraded/fallback runtime if optional dependencies are unavailable.
+For local Ollama chat, install Ollama separately, pull the configured model (default `llama3`), and start the Ollama service. The API will truthfully report a degraded/fallback runtime if optional dependencies are unavailable. The browser and mobile clients can restore the latest 50 single-user conversation messages from the authenticated `/conversation` endpoint.
 
 ## Production API configuration
 
