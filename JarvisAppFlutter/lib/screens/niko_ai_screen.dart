@@ -35,6 +35,9 @@ class _NikoAiScreenState extends State<NikoAiScreen> {
   String _status = 'Connect your Niko workspace to continue.';
   String _error = '';
   String _runtimeSummary = 'Runtime diagnostics have not been loaded.';
+  Future<List<Map<String, dynamic>>>? _tasksFuture;
+  Future<List<Map<String, dynamic>>>? _memoriesFuture;
+  Future<List<Map<String, dynamic>>>? _toolsFuture;
 
   @override
   void initState() {
@@ -54,7 +57,10 @@ class _NikoAiScreenState extends State<NikoAiScreen> {
             ? 'Authenticated Niko workspace · QA runtime'
             : 'Sign in with your Niko account.';
       });
-      if (valid) await _refreshProviderStatus();
+      if (valid) {
+        _loadWorkspaceLists();
+        await _refreshProviderStatus();
+      }
     } catch (error) {
       if (!mounted) return;
       setState(() {
@@ -80,6 +86,7 @@ class _NikoAiScreenState extends State<NikoAiScreen> {
         _password.clear();
         _status = 'Signed in. Checking the free model provider…';
       });
+      _loadWorkspaceLists();
       await _refreshProviderStatus();
     } catch (error) {
       if (!mounted) return;
@@ -87,6 +94,16 @@ class _NikoAiScreenState extends State<NikoAiScreen> {
     } finally {
       if (mounted) setState(() => _signingIn = false);
     }
+  }
+
+  void _loadWorkspaceLists() {
+    _tasksFuture = _service.getTasks();
+    _memoriesFuture = _service.getMemories();
+    _toolsFuture = _service.getTools();
+  }
+
+  void _refreshWorkspaceLists() {
+    setState(_loadWorkspaceLists);
   }
 
   Future<void> _refreshProviderStatus() async {
@@ -185,6 +202,9 @@ class _NikoAiScreenState extends State<NikoAiScreen> {
     setState(() {
       _signedIn = false;
       _freeProviderReady = false;
+      _tasksFuture = null;
+      _memoriesFuture = null;
+      _toolsFuture = null;
       _messages.clear();
       _status = 'Signed out of Niko AI.';
       _error = '';
@@ -247,7 +267,7 @@ class _NikoAiScreenState extends State<NikoAiScreen> {
         child: _initializing
             ? const Center(child: CircularProgressIndicator())
             : _signedIn
-                ? _chatView()
+                ? _workspaceView()
                 : _signInView(),
       ),
     );
@@ -314,6 +334,193 @@ class _NikoAiScreenState extends State<NikoAiScreen> {
           ),
         ),
       ),
+    );
+  }
+
+  Widget _workspaceView() {
+    return DefaultTabController(
+      length: 4,
+      child: Column(
+        children: [
+          Material(
+            color: const Color(0xff101824),
+            child: const TabBar(
+              isScrollable: true,
+              indicatorColor: Colors.cyanAccent,
+              labelColor: Colors.white,
+              unselectedLabelColor: Colors.white54,
+              tabs: [
+                Tab(icon: Icon(Icons.chat_bubble_outline), text: 'Chat'),
+                Tab(icon: Icon(Icons.task_alt), text: 'Tasks'),
+                Tab(icon: Icon(Icons.psychology_outlined), text: 'Memory'),
+                Tab(icon: Icon(Icons.extension_outlined), text: 'Tools'),
+              ],
+            ),
+          ),
+          Expanded(
+            child: TabBarView(
+              children: [
+                _chatView(),
+                _tasksView(),
+                _memoriesView(),
+                _toolsView(),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _sectionHeader(String title) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 14, 10, 8),
+      child: Row(
+        children: [
+          Expanded(child: Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold))),
+          IconButton(
+            onPressed: _refreshWorkspaceLists,
+            icon: const Icon(Icons.refresh),
+            tooltip: 'Refresh $title',
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _loadingOrError<T>(AsyncSnapshot<T> snapshot) {
+    if (snapshot.connectionState == ConnectionState.waiting) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (snapshot.hasError) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(22),
+          child: Text(_friendly(snapshot.error!), textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.orangeAccent)),
+        ),
+      );
+    }
+    return const SizedBox.shrink();
+  }
+
+  Widget _tasksView() {
+    return Column(
+      children: [
+        _sectionHeader('Niko task queue'),
+        Expanded(
+          child: FutureBuilder<List<Map<String, dynamic>>>(
+            future: _tasksFuture,
+            builder: (context, snapshot) {
+              if (!snapshot.hasData) return _loadingOrError(snapshot);
+              final rows = snapshot.data!;
+              if (rows.isEmpty) {
+                return const Center(child: Text('No tasks recorded yet.', style: TextStyle(color: Colors.white54)));
+              }
+              return ListView.separated(
+                padding: const EdgeInsets.fromLTRB(14, 4, 14, 18),
+                itemCount: rows.length,
+                separatorBuilder: (_, __) => const Divider(color: Colors.white10),
+                itemBuilder: (context, index) {
+                  final row = rows[index];
+                  final status = (row['status'] ?? 'unknown').toString().toUpperCase();
+                  final risk = (row['risk_class'] ?? 'R0').toString();
+                  return ListTile(
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    title: Text((row['title'] ?? 'Untitled task').toString(),
+                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+                    subtitle: Text('${row['task_type'] ?? 'general'} · $risk · ${row['created_at'] ?? ''}',
+                        style: const TextStyle(color: Colors.white54, fontSize: 11)),
+                    trailing: Text(status, style: TextStyle(
+                      color: status == 'SUCCEEDED' ? Colors.greenAccent : Colors.orangeAccent,
+                      fontSize: 10,
+                    )),
+                  );
+                },
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _memoriesView() {
+    return Column(
+      children: [
+        _sectionHeader('Owner-approved memory'),
+        Expanded(
+          child: FutureBuilder<List<Map<String, dynamic>>>(
+            future: _memoriesFuture,
+            builder: (context, snapshot) {
+              if (!snapshot.hasData) return _loadingOrError(snapshot);
+              final rows = snapshot.data!;
+              if (rows.isEmpty) {
+                return const Center(child: Text('No saved memories in this workspace.', style: TextStyle(color: Colors.white54)));
+              }
+              return ListView.separated(
+                padding: const EdgeInsets.fromLTRB(14, 4, 14, 18),
+                itemCount: rows.length,
+                separatorBuilder: (_, __) => const Divider(color: Colors.white10),
+                itemBuilder: (context, index) {
+                  final row = rows[index];
+                  return ListTile(
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    title: Text((row['memory_type'] ?? 'memory').toString().toUpperCase(),
+                        style: const TextStyle(color: Colors.cyanAccent, fontSize: 10, fontWeight: FontWeight.bold)),
+                    subtitle: Padding(
+                      padding: const EdgeInsets.only(top: 5),
+                      child: Text((row['content'] ?? '').toString(),
+                          maxLines: 8, overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: Colors.white, height: 1.4)),
+                    ),
+                  );
+                },
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _toolsView() {
+    return Column(
+      children: [
+        _sectionHeader('Connected tools'),
+        Expanded(
+          child: FutureBuilder<List<Map<String, dynamic>>>(
+            future: _toolsFuture,
+            builder: (context, snapshot) {
+              if (!snapshot.hasData) return _loadingOrError(snapshot);
+              final rows = snapshot.data!;
+              if (rows.isEmpty) {
+                return const Center(child: Text('No tool catalog entries returned.', style: TextStyle(color: Colors.white54)));
+              }
+              return ListView.separated(
+                padding: const EdgeInsets.fromLTRB(14, 4, 14, 18),
+                itemCount: rows.length,
+                separatorBuilder: (_, __) => const Divider(color: Colors.white10),
+                itemBuilder: (context, index) {
+                  final row = rows[index];
+                  final connected = row['connected'] == true;
+                  return ListTile(
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    title: Text((row['key'] ?? 'tool').toString(),
+                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+                    subtitle: Text('${row['provider'] ?? 'provider'} · ${row['risk'] ?? 'R0'} · ${row['connection_status'] ?? 'unknown'}',
+                        style: const TextStyle(color: Colors.white54, fontSize: 11)),
+                    trailing: Icon(
+                      connected ? Icons.check_circle : Icons.link_off,
+                      color: connected ? Colors.greenAccent : Colors.white38,
+                    ),
+                  );
+                },
+              );
+            },
+          ),
+        ),
+      ],
     );
   }
 
