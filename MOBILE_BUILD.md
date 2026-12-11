@@ -84,6 +84,20 @@ Open **Connection settings** inside the mobile app.
 - Physical devices: use a reachable HTTPS API URL. The local Android cleartext allowlist is intentionally restricted to emulator/loopback addresses.
 - If the API runs in production mode, paste its bearer token into the app's token field. The token is kept in memory for the current app session and is not stored on disk.
 
+## Niko AI workspace inside the same APK
+
+The home screen includes a **Niko AI workspace** entry. Sign in with the existing Niko QA account; the app uses the Supabase Auth password grant over HTTPS and stores access/refresh tokens only in Android secure storage. The client contains only the QA project's public publishable key. Provider credentials and service-role keys remain server-side.
+
+The Niko workspace connects to the authenticated `niko-api` Edge Function and provides:
+- Free-tier Niko chat with automatic research routing when the QA runtime returns sources.
+- An optional four-call specialist panel with a synthesis response.
+- Live runtime diagnostics for free model availability, research, owner memory and connected tools.
+- Persistent server-side conversation context, with the current conversation ID stored securely on the device.
+
+The unified app keeps JARVIS's embedded offline assistant, Browser, Content Studio and Optimizer alongside Niko's authenticated workspace. Niko chat is a cloud feature and requires internet access and an existing Niko account; JARVIS standalone mode remains available offline.
+
+**Safety state is intentionally preserved:** paid inference is disabled, Niko external execution is disabled, production mutations are disabled, and Forex remains paper-only. A connector must be separately connected and authorized before it can be used. The specialist panel uses multiple free-tier model calls and is subject to the provider's free-tier quotas.
+
 ## Voice and privacy
 
 - Microphone and speech-recognition permission prompts occur only after the user taps **Voice Input**. Bluetooth headset access is intentionally disabled to avoid requesting extra Bluetooth permissions.
