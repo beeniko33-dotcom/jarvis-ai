@@ -66,7 +66,7 @@ class AdvancedBrain:
             return "Forex intelligence is disabled until a verified market-data provider and paper-trading test suite are connected. No signal or trade was generated."
         if any(term in lowered for term in ("device", "control", "execute", "lights", "thermostat", "tv", "lock")):
             return "Device automation is not connected to an authenticated approval workflow. No device action was taken."
-        if any(term in lowered for term in ("nmap", "msf", "exploit", "nikto", "hacking", "whois")):
+        if any(term in lowered for term in ("nmap", "msf", "exploit", "nikto", "hacking", "whois", "sqlmap", "hydra", "john", "masscan", "theharvester", "metasploit")):
             return "Security-tool execution is disabled. No command was executed."
         if "diagnostic" in lowered or "status" in lowered or "cpu" in lowered or "ram" in lowered:
             return self._get_system_diagnostics()
@@ -79,6 +79,12 @@ class AdvancedBrain:
             self.knowledge_base[datetime.now().astimezone().isoformat()] = item
             self._save_knowledge()
             return "Saved that note to local JARVIS knowledge."
+        if lowered.startswith("remember "):
+            item = text[len("remember "):].strip()
+            if item:
+                self.knowledge_base[datetime.now().astimezone().isoformat()] = item
+                self._save_knowledge()
+                return "Saved that note to local JARVIS knowledge."
         if "remember" in lowered:
             return f"JARVIS has {len(self.knowledge_base)} locally stored knowledge entries."
         if any(term in lowered for term in ("search", "research", "news")):
