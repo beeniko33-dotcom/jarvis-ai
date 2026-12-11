@@ -1,6 +1,7 @@
 import chromadb
 from chromadb.utils import embedding_functions
 import os
+import uuid
 from datetime import datetime
 
 class VectorMemory:
@@ -15,7 +16,7 @@ class VectorMemory:
         self.collection.add(
             documents=[text],
             metadatas=[metadata],
-            ids=[str(hash(text))]
+            ids=[str(uuid.uuid4())]
         )
 
     def query(self, query_text: str, n_results=5):
