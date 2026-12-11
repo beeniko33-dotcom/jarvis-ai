@@ -39,6 +39,12 @@ Open http://127.0.0.1:8000. The development server is intended for localhost onl
 
 For local Ollama chat, install Ollama separately, pull the configured model (default `llama3`), and start the Ollama service. The API will truthfully report a degraded/fallback runtime if optional dependencies are unavailable. The browser and mobile clients can restore the latest 50 single-user conversation messages from the authenticated `/conversation` endpoint. Desktop microphone wake-word mode is disabled by default; setting `JARVIS_CLOUD_SPEECH_ENABLED=true` explicitly enables Google speech recognition, which may transmit microphone audio to Google.
 
+## Cloudflare QA mobile API alternative
+
+The original FastAPI/Ollama service requires a persistent Python host and local model runtime. For a free-first physical Android connection, a separate Cloudflare Worker implementation is available in `cloudflare/jarvis-mobile-api/`. It exposes the mobile-compatible `/healthz`, `/command`, `/conversation`, and `/diagnostic` endpoints, uses D1 for durable chat history, and Workers AI for inference. It is single-owner QA only and fails closed for financial execution and device actions.
+
+See [Cloudflare mobile API setup](cloudflare/jarvis-mobile-api/README.md). Do not provision or deploy it until QA-only deployment is explicitly authorized. It is not yet deployed, and no API URL or secret exists yet.
+
 ## Production API configuration
 
 Generate a token with:
