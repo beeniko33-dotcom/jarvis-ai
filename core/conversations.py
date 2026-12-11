@@ -8,6 +8,7 @@ from __future__ import annotations
 import os
 import sqlite3
 import uuid
+from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -27,25 +28,27 @@ class ConversationStore:
         return connection
 
     def _initialize(self) -> None:
-        with self._connect() as connection:
-            connection.execute("PRAGMA journal_mode=WAL")
-            connection.execute(
-                """
-                CREATE TABLE IF NOT EXISTS messages (
-                    id TEXT PRIMARY KEY,
-                    conversation_id TEXT NOT NULL,
-                    role TEXT NOT NULL CHECK(role IN ('user', 'assistant')),
-                    content TEXT NOT NULL,
-                    created_at TEXT NOT NULL
+        with closing(self._connect()) as connection:
+            with connection:
+                connection.execute("PRAGMA journal_mode=WAL")
+                connection.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS messages (
+                        sequence INTEGER PRIMARY KEY AUTOINCREMENT,
+                        id TEXT UNIQUE NOT NULL,
+                        conversation_id TEXT NOT NULL,
+                        role TEXT NOT NULL CHECK(role IN ('user', 'assistant')),
+                        content TEXT NOT NULL,
+                        created_at TEXT NOT NULL
+                    )
+                    """
                 )
-                """
-            )
-            connection.execute(
-                """
-                CREATE INDEX IF NOT EXISTS idx_messages_conversation_created
-                ON messages(conversation_id, created_at, id)
-                """
-            )
+                connection.execute(
+                    """
+                    CREATE INDEX IF NOT EXISTS idx_messages_conversation_sequence
+                    ON messages(conversation_id, sequence)
+                    """
+                )
 
     def append_turn(
         self,
@@ -60,14 +63,15 @@ class ConversationStore:
             (str(uuid.uuid4()), conversation_id, "user", user_message, timestamp),
             (str(uuid.uuid4()), conversation_id, "assistant", assistant_message, timestamp),
         ]
-        with self._connect() as connection:
-            connection.executemany(
-                """
-                INSERT INTO messages (id, conversation_id, role, content, created_at)
-                VALUES (?, ?, ?, ?, ?)
-                """,
-                rows,
-            )
+        with closing(self._connect()) as connection:
+            with connection:
+                connection.executemany(
+                    """
+                    INSERT INTO messages (id, conversation_id, role, content, created_at)
+                    VALUES (?, ?, ?, ?, ?)
+                    """,
+                    rows,
+                )
 
     def recent_messages(
         self,
@@ -75,13 +79,13 @@ class ConversationStore:
         limit: int = 50,
     ) -> list[dict[str, Any]]:
         safe_limit = max(1, min(int(limit), 100))
-        with self._connect() as connection:
+        with closing(self._connect()) as connection:
             rows = connection.execute(
                 """
                 SELECT role, content, created_at
                 FROM messages
                 WHERE conversation_id = ?
-                ORDER BY created_at DESC, id DESC
+                ORDER BY sequence DESC
                 LIMIT ?
                 """,
                 (conversation_id, safe_limit),
