@@ -17,6 +17,10 @@ android {
 
     buildTypes {
         release {
+            // QA builds must be installable without a private production keystore.
+            // This CI debug key is temporary; public releases must use the owner's
+            // protected, stable upload key supplied through CI secrets.
+            signingConfig signingConfigs.debug
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
