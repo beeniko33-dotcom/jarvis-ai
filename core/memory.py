@@ -1,3 +1,4 @@
+import os
 import uuid
 from datetime import datetime
 
@@ -6,7 +7,8 @@ from chromadb.utils import embedding_functions
 
 
 class VectorMemory:
-    def __init__(self, persist_dir="./chroma_db"):
+    def __init__(self, persist_dir=None):
+        persist_dir = persist_dir or os.getenv("JARVIS_CHROMA_PATH", "./chroma_db")
         self.client = chromadb.PersistentClient(path=persist_dir)
         self.embedding_fn = embedding_functions.DefaultEmbeddingFunction()
         self.collection = self.client.get_or_create_collection(
