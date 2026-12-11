@@ -68,7 +68,7 @@ Open **Connection settings** inside the mobile app.
 
 ## Voice and privacy
 
-- Microphone and speech-recognition permission prompts occur only after the user taps **Voice Input**.
+- Microphone and speech-recognition permission prompts occur only after the user taps **Voice Input**. Bluetooth headset access is intentionally disabled to avoid requesting extra Bluetooth permissions.
 - Speech recognition is limited to short command sessions; it is not always-on listening.
 - Text commands remain available if speech recognition or text-to-speech is unavailable.
 - No background audio service is configured.
