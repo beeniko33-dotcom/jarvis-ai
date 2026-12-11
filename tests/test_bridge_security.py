@@ -79,3 +79,14 @@ def test_websocket_uses_authenticated_subprotocol(client, monkeypatch):
     with client.websocket_connect("/ws", subprotocols=["jarvis", "bearer.test-secret"]) as websocket:
         websocket.send_text("private ping")
         assert websocket.receive_text() == "JARVIS HUD acknowledged (12 characters)."
+
+
+def test_security_headers_are_present(client):
+    health = client.get("/healthz")
+    assert health.headers["x-content-type-options"] == "nosniff"
+    assert health.headers["x-frame-options"] == "DENY"
+    assert health.headers["referrer-policy"] == "no-referrer"
+    assert health.headers["cache-control"] == "no-store"
+
+    page = client.get("/")
+    assert "frame-ancestors 'none'" in page.headers["content-security-policy"]
