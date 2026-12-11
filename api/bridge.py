@@ -21,6 +21,12 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
+
+try:
+    from dotenv import load_dotenv
+    load_dotenv(ROOT / ".env")
+except ImportError:
+    pass
 from starlette.concurrency import run_in_threadpool
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -72,7 +78,7 @@ class MinimalFallbackAgent:
 
     def process_command(self, command: str) -> str:
         lowered = command.lower()
-        if any(term in lowered for term in ("forex", "trade", "trading", "eurusd", "gbpusd", "usdjpy")):
+        if any(term in lowered for term in ("forex", "trade", "trading", "eurusd", "gbpusd", "usdjpy", "gold")):
             return "Forex intelligence is unavailable: no verified live market-data provider is configured. No signal or trade was generated."
         if any(term in lowered for term in ("device", "control", "execute", "lights", "thermostat", "lock", "tv")):
             return "Device automation is not connected. No device action was taken."
