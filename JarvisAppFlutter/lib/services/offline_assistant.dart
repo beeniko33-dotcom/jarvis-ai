@@ -13,18 +13,18 @@ class OfflineAssistant {
     final lower = text.toLowerCase();
     if (lower.isEmpty) return 'Tell me what you need help with.';
 
-    if (RegExp(r'^(hi|hello|hey|good morning|good afternoon|good evening)\\b').hasMatch(lower)) {
+    if (RegExp(r'^(hi|hello|hey|good morning|good afternoon|good evening)\b').hasMatch(lower)) {
       final hour = DateTime.now().hour;
       final greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
       return '$greeting. JARVIS standalone mode is ready. I can help with notes, simple calculations, date and time, and general guidance without an internet connection.';
     }
-    if (RegExp(r'\\b(time|what time)\\b').hasMatch(lower)) {
+    if (RegExp(r'\b(time|what time)\b').hasMatch(lower)) {
       final now = DateTime.now();
       final h = now.hour % 12 == 0 ? 12 : now.hour % 12;
       final m = now.minute.toString().padLeft(2, '0');
       return 'Your device time is $h:$m ${now.hour < 12 ? 'AM' : 'PM'}.';
     }
-    if (RegExp(r'\\b(date|today|what day)\\b').hasMatch(lower)) {
+    if (RegExp(r'\b(date|today|what day)\b').hasMatch(lower)) {
       final now = DateTime.now();
       const days = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
       const months = ['January','February','March','April','May','June','July','August','September','October','November','December'];
@@ -40,13 +40,13 @@ class OfflineAssistant {
     if (lower.contains('show notes') || lower.contains('list notes') || lower == 'my notes') {
       final notes = await _readNotes();
       if (notes.isEmpty) return 'You have no saved notes on this device yet.';
-      return 'Your local notes:\\n' + notes.asMap().entries.map((e) => '${e.key + 1}. ${e.value['text']}').join('\\n');
+      return 'Your local notes:\n' + notes.asMap().entries.map((e) => '${e.key + 1}. ${e.value['text']}').join('\n');
     }
     if (lower.startsWith('clear notes') || lower.startsWith('delete all notes')) {
       await _storage.delete(key: _notesKey);
       return 'Local notes cleared from this device.';
     }
-    final arithmetic = RegExp(r'^\\s*(-?\\d+(?:\\.\\d+)?)\\s*([+*/-])\\s*(-?\\d+(?:\\.\\d+)?)\\s*[?=]?\\s*$').firstMatch(text);
+    final arithmetic = RegExp(r'^\s*(-?\d+(?:\\.\d+)?)\s*([+*/-])\s*(-?\d+(?:\\.\d+)?)\s*[?=]?\s*$').firstMatch(text);
     if (arithmetic != null) {
       final a = double.parse(arithmetic.group(1)!);
       final b = double.parse(arithmetic.group(3)!);
@@ -55,7 +55,7 @@ class OfflineAssistant {
       final value = switch (op) { '+' => a + b, '-' => a - b, '*' => a * b, '/' => a / b, _ => 0.0 };
       return 'The answer is ${value == value.roundToDouble() ? value.toInt() : value}.';
     }
-    if (RegExp(r'\\b(forex|trade|trading|payment|transfer money|buy|sell|unlock|shutdown|reboot|execute command)\\b').hasMatch(lower)) {
+    if (RegExp(r'\b(forex|trade|trading|payment|transfer money|buy|sell|unlock|shutdown|reboot|execute command)\b').hasMatch(lower)) {
       return 'Standalone mode cannot execute financial, device, or external actions. No action was taken. Forex remains paper-only.';
     }
     if (lower.contains('help') || lower.contains('what can you do')) {
