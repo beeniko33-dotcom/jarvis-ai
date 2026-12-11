@@ -88,7 +88,7 @@ class MinimalFallbackAgent:
             return f"Today is {datetime.now().astimezone().strftime('%A, %B %d, %Y')}."
         if any(term in lowered for term in ("diagnostic", "status", "cpu", "ram")):
             return "The API is responding, but the full JARVIS runtime is not loaded. See /diagnostic for verified component status."
-        if any(term in lowered for term in ("nmap", "msf", "exploit", "nikto", "hacking", "whois")):
+        if any(term in lowered for term in ("nmap", "msf", "exploit", "nikto", "hacking", "whois", "sqlmap", "hydra", "john", "masscan", "theharvester", "metasploit")):
             return "Security-tool execution is disabled in the API bridge. No command was executed."
         return f"JARVIS received your message, but its full intelligence runtime is unavailable: {command[:300]}"
 
@@ -155,7 +155,7 @@ async def receive_command(payload: CommandRequest, _: None = Depends(_require_au
         return {"response": "Forex intelligence is disabled until a verified market-data provider and tested paper-trading boundary are configured. No signal or trade was generated."}
     if any(term in lowered for term in ("device", "control", "execute", "lights", "thermostat", "lock", "tv")):
         return {"response": "Device automation is disabled until an authenticated device connector and explicit approval workflow are configured. No action was taken."}
-    if any(term in lowered for term in ("nmap", "msf", "exploit", "nikto", "hacking", "whois")):
+    if any(term in lowered for term in ("nmap", "msf", "exploit", "nikto", "hacking", "whois", "sqlmap", "hydra", "john", "masscan", "theharvester", "metasploit")):
         return {"response": "Security-tool execution is disabled in the API bridge. No command was executed."}
 
     agent = _ensure_agent()
