@@ -36,3 +36,12 @@ def test_remember_command_persists_explicit_note(tmp_path):
     result = brain.process_command("remember I prefer the local-first setup")
     assert "saved" in result.lower()
     assert AdvancedBrain(knowledge_path=str(path)).get_stats()["knowledge_entries"] == 1
+
+
+
+def test_knowledge_base_retention_is_bounded(tmp_path):
+    brain = AdvancedBrain(knowledge_path=str(tmp_path / "knowledge.json"))
+    brain.max_knowledge_entries = 100
+    for index in range(105):
+        brain._store_knowledge(f"note {index}")
+    assert len(brain.knowledge_base) == 100
