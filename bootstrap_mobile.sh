@@ -62,6 +62,13 @@ existing = {
 for permission in sorted(required_permissions - existing):
     ET.SubElement(root, "uses-permission", {f"{{{android_ns}}}name": permission})
 
+# Android 11+ package visibility for the platform speech recognition service.
+queries = root.find("queries")
+if queries is None:
+    queries = ET.SubElement(root, "queries")
+intent = ET.SubElement(queries, "intent")
+ET.SubElement(intent, "action", {f"{{{android_ns}}}name": "android.speech.RecognitionService"})
+
 application = root.find("application")
 if application is None:
     raise SystemExit("Generated Android manifest has no application element.")
