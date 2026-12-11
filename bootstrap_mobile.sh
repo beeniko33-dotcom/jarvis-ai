@@ -130,7 +130,7 @@ if not any(
         },
     )
 
-application.set(f"{{{android_ns}}}label", "JARVIS AI")
+application.set(f"{{{android_ns}}}label", "Niko AI + JARVIS")
 application.set(
     f"{{{android_ns}}}networkSecurityConfig",
     "@xml/network_security_config",
