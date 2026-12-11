@@ -19,7 +19,8 @@ function createWindow() {
   win.webContents.on('will-navigate', (event, url) => {
     if (!url.startsWith('file://')) event.preventDefault();
   });
-  win.loadFile('index.html');
+  const webUrl = process.env.JARVIS_WEB_URL || 'http://127.0.0.1:8000/';
+  win.loadURL(webUrl);
 }
 
 app.whenReady().then(createWindow);
