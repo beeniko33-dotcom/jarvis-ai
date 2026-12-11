@@ -42,10 +42,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     if (text.isEmpty || ref.read(assistantProvider).isLoading) return;
     _input.clear();
     await ref.read(assistantProvider.notifier).sendCommand(text);
-    if (!mounted) return;
-    final answer = ref.read(assistantProvider).response;
-    if (answer.isNotEmpty) {
-      try { await _tts.speak(answer); } catch (_) {}
+    // Replies are intentionally silent. Audio is available only through Read aloud.
+  }
+
+  Future<void> _readAloud(String text) async {
+    final value = text.trim();
+    if (value.isEmpty) return;
+    try {
+      await _tts.stop();
+      await _tts.speak(value);
+    } catch (_) {
+      if (mounted) _notice('Read aloud is unavailable on this device.');
     }
   }
 
@@ -227,7 +234,27 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         topLeft: const Radius.circular(17), topRight: const Radius.circular(17),
                         bottomLeft: Radius.circular(mine ? 17 : 4), bottomRight: Radius.circular(mine ? 4 : 17)),
                     ),
-                    child: Text(content, style: const TextStyle(color: Colors.white, height: 1.4)),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(content, style: const TextStyle(color: Colors.white, height: 1.4)),
+                        if (!mine)
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: TextButton.icon(
+                              onPressed: () => unawaited(_readAloud(content)),
+                              icon: const Icon(Icons.volume_up_rounded, size: 17),
+                              label: const Text('Read aloud'),
+                              style: TextButton.styleFrom(
+                                foregroundColor: Colors.white70,
+                                visualDensity: VisualDensity.compact,
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
                 );
               },
