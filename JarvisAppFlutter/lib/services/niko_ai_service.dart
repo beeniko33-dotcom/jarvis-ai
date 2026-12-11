@@ -59,7 +59,7 @@ class NikoAiService {
         .timeout(const Duration(seconds: 20));
     final body = _decodeBody(response.body);
     if (response.statusCode != 200) {
-      throw Exception(_message(body, 'Sign-in failed (\${response.statusCode}).'));
+      throw Exception(_message(body, 'Sign-in failed (${response.statusCode}).'));
     }
     await _saveSession(body);
   }
@@ -142,7 +142,7 @@ class NikoAiService {
     }
     final body = _decodeBody(response.body);
     if (response.statusCode != 200) {
-      throw Exception(_message(body, 'Niko provider check failed (\${response.statusCode}).'));
+      throw Exception(_message(body, 'Niko provider check failed (${response.statusCode}).'));
     }
     final providers = body['providers'];
     if (providers is! List) return false;
@@ -186,7 +186,7 @@ class NikoAiService {
     if (response.statusCode != 200) {
       final raw = await response.stream.bytesToString();
       final body = _decodeBody(raw);
-      throw Exception(_message(body, 'Niko request failed (\${response.statusCode}).'));
+      throw Exception(_message(body, 'Niko request failed (${response.statusCode}).'));
     }
 
     final returnedConversation = response.headers['x-niko-conversation-id'];
@@ -245,7 +245,7 @@ class NikoAiService {
 
   static String _newRequestId() {
     final now = DateTime.now().microsecondsSinceEpoch;
-    return 'niko-$now-\${now.hashCode.abs()}';
+    return 'niko-$now-${now.hashCode.abs()}';
   }
 
   void dispose() => _client.close();
