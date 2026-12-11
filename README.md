@@ -1,1 +1,88 @@
-# JARVIS AI ... (full readme)
+# JARVIS AI — Personal Assistant Foundation
+
+JARVIS is a local-first personal assistant prototype with a Python runtime, FastAPI bridge, browser HUD, Electron shell, and Flutter mobile client. This repository is the canonical source tree; old duplicate version folders have been removed.
+
+## Current verified scope
+
+- Python assistant runtime with optional local Ollama inference.
+- FastAPI command bridge and public liveness endpoint.
+- Local ChromaDB-backed memory adapter.
+- Browser HUD with real API diagnostics and optional bearer-token entry.
+- Electron shell with renderer isolation and same-origin navigation restrictions.
+- Flutter client source.
+- CI checks for Python syntax, API safety tests, and Flutter analysis.
+
+The following are deliberately **not enabled** until real integrations and acceptance tests exist:
+- Live Forex feeds, signal generation, and all trade execution.
+- Device control and computer automation.
+- Remote security-tool or shell execution.
+- Live web research and multi-agent external actions.
+- Autonomous self-modification.
+
+JARVIS does not claim a capability is working because a UI label or configuration flag says so.
+
+## Local development
+
+Use Python 3.11 or newer.
+
+```bash
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+python -m pip install -r requirements-api.txt pytest httpx
+cp .env.example .env
+uvicorn api.bridge:app --host 127.0.0.1 --port 8000
+```
+
+Open http://127.0.0.1:8000. The development server is intended for localhost only. The public `/healthz` endpoint reports liveness; `/diagnostic` and `/command` require a bearer token when one is configured.
+
+For local Ollama chat, install Ollama separately, pull the configured model (default `llama3`), and start the Ollama service. The API will truthfully report a degraded/fallback runtime if optional dependencies are unavailable.
+
+## Production API configuration
+
+Generate a token with:
+
+```bash
+python -c "import secrets; print(secrets.token_hex(32))"
+```
+
+Set these values through the hosting platform's secret/environment configuration (never commit the real token):
+
+- `JARVIS_ENV=production`
+- `JARVIS_API_TOKEN=<64-character-hex-token>`
+- `JARVIS_ALLOWED_ORIGINS=https://your-exact-frontend-origin`
+
+Production private endpoints fail closed if the token is missing. The browser HUD accepts the token in its password field for the current session; it is not persisted to browser storage. WebSocket authentication uses a subprotocol header, not a URL query parameter.
+
+**Important:** the current API uses one shared bearer token and is single-user. It does not yet provide account identity, tenant isolation, per-user memory separation, refresh tokens, or role-based access. Do not expose it as a multi-user SaaS until those controls are implemented and independently tested.
+
+## Docker
+
+```bash
+docker build -t jarvis-ai .
+docker run --rm -p 8000:8000 \
+  -e JARVIS_ENV=production \
+  -e JARVIS_API_TOKEN="$(python -c 'import secrets; print(secrets.token_hex(32))')" \
+  jarvis-ai
+```
+
+The image runs Uvicorn as a non-root user. Runtime memory stores, logs, and local secrets are excluded from the Docker build context.
+
+## Tests
+
+```bash
+python -m pip install -r requirements-api.txt pytest httpx
+pytest -q tests
+python -m compileall -q api core optimizer.py main.py
+```
+
+## Clients
+
+- Browser HUD: served by the FastAPI application.
+- Electron: `cd web && npm install && npm start`; start the API first. Set `JARVIS_WEB_URL` if the API is not at the local default.
+- Android: `cd JarvisAppFlutter && flutter pub get && flutter build apk --release --split-per-abi`.
+- iOS local release builds require macOS/Xcode and Apple signing. CI compiles an unsigned iOS app artifact only.
+
+## Security and release gates
+
+See [docs/SECURITY_AND_RUNBOOK.md](docs/SECURITY_AND_RUNBOOK.md). No deployment, live trading, payment processing, or paid provider activation is performed by repository changes.
