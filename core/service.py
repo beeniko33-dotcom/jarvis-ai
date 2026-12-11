@@ -38,7 +38,7 @@ class SelfAwareAgent:
         cmd_lower = cmd.lower()
         
         # API and desktop runtime do not execute arbitrary security tools.
-        if any(term in cmd_lower for term in ("nmap", "whois", "nikto", "msfconsole", "exploit", "hacking", "theharvester")):
+        if any(term in cmd_lower for term in ("nmap", "whois", "nikto", "msfconsole", "exploit", "hacking", "theharvester", "sqlmap", "hydra", "john", "masscan", "metasploit")):
             return "Security-tool execution is disabled. No command was executed."
         if any(term in cmd_lower for term in ("forex", "trade", "trading", "eurusd", "gbpusd", "usdjpy", "gold")):
             return "Forex intelligence is disabled until verified market data is connected. No signal or trade was generated."
