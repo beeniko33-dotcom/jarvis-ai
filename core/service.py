@@ -82,13 +82,7 @@ class SelfAwareAgent:
             self.optimizer.reflect_and_improve("User requested optimization")
             response = "Self-optimization cycle initiated. Performance logs analyzed and improvements applied."
         elif "search" in cmd_lower or "research" in cmd_lower or "news" in cmd_lower:
-            try:
-                crew = self.agents.create_crew(cmd)
-                result = crew.kickoff()
-                response = str(result)
-            except Exception as e:
-                self.optimizer.log_error(e)
-                response = "Web research is unavailable: no verified search provider or agent runtime is configured. No live sources were queried."
+            response = "Live research is unavailable: no verified search provider is configured. No live sources were queried."
         elif "learn" in cmd_lower or "remember" in cmd_lower:
             response = self.brain.process_command(cmd)
         elif "who are you" in cmd_lower or "yourself" in cmd_lower:
