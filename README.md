@@ -6,8 +6,8 @@ JARVIS is a local-first personal assistant prototype with a Python runtime, Fast
 
 - Python assistant runtime with optional local Ollama inference.
 - FastAPI command bridge and public liveness endpoint.
-- SQLite-backed persistent single-user conversation history, restored by the browser HUD and Flutter client and available as model context.
-- Local ChromaDB-backed semantic memory adapter.
+- SQLite-backed persistent single-user conversation history (last 1,000 messages per thread), restored by the browser HUD and Flutter client and available as model context.
+- Local ChromaDB-backed semantic memory adapter with a configurable 5,000-entry default retention cap.
 - Browser HUD with real API diagnostics and optional bearer-token entry.
 - Electron shell with renderer isolation and same-origin navigation restrictions.
 - Flutter client source.
