@@ -71,16 +71,16 @@ class SelfAwareAgent:
             if PSUTIL_AVAILABLE:
                 cpu = psutil.cpu_percent()
                 mem = psutil.virtual_memory().percent
-                response = f"System diagnostics: CPU {cpu}%, Memory {mem}%. All systems nominal."
+                response = f"System metrics: CPU {cpu}%, Memory {mem}%. Other integrations were not tested."
             else:
                 response = "System status: Operational (monitoring unavailable)."
         elif "joke" in cmd_lower:
             response = "Why did the AI go to therapy? Too many unresolved issues! Haha."
         elif "weather" in cmd_lower:
-            response = "Weather integration pending. For now: Clear skies with a 100% chance of assistance."
+            response = "Weather integration is unavailable: no verified weather provider is configured."
         elif "optimize" in cmd_lower or "improve" in cmd_lower:
             self.optimizer.reflect_and_improve("User requested optimization")
-            response = "Self-optimization cycle initiated. Performance logs analyzed and improvements applied."
+            response = "Performance review recorded. JARVIS does not modify its own code automatically."
         elif "search" in cmd_lower or "research" in cmd_lower or "news" in cmd_lower:
             response = "Live research is unavailable: no verified search provider is configured. No live sources were queried."
         elif "learn" in cmd_lower or "remember" in cmd_lower:
