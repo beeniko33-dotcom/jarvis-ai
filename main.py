@@ -88,7 +88,7 @@ class SelfAwareAgent:
         # Fail closed for tools that have no authenticated connector or approval workflow.
         if any(term in cmd_lower for term in ("hacking", "recon", "exploit", "nmap", "msf", "nikto", "whois")):
             return "Security-tool execution is disabled. No command was executed."
-        if any(kw in cmd_lower for kw in ["forex", "trade", "trading", "eurusd", "gbpusd", "usdjpy", "device", "execute", "learn ", "control "]):
+        if any(kw in cmd_lower for kw in ["forex", "trade", "trading", "eurusd", "gbpusd", "usdjpy", "gold", "device", "execute", "learn ", "control ", "lights", "thermostat", "tv", "lock"]):
             response = self.brain.process_command(cmd)
         elif "time" in cmd_lower or "clock" in cmd_lower:
             response = f"The current time is {datetime.now().strftime('%I:%M %p')}."
@@ -106,9 +106,9 @@ class SelfAwareAgent:
             self.optimizer.reflect_and_improve("User requested optimization")
             response = "Performance review recorded. JARVIS does not modify its own code automatically."
         elif "switch mic" in cmd_lower or "microphone" in cmd_lower:
-            response = "Available microphones listed in console. Say 'use mic X' to switch."
+            response = "Microphone selection is not implemented in this build."
         elif "reminder" in cmd_lower or "todo" in cmd_lower:
-            response = f"Reminder added: {cmd}. I'll track it in memory."
+            response = f"Saved locally: {cmd}. No notification was scheduled."
             self.vector_memory.add(cmd, "User reminder logged.")
         elif "full diagnostic" in cmd_lower or "full system" in cmd_lower:
             cpu = psutil.cpu_percent()
@@ -132,7 +132,7 @@ class SelfAwareAgent:
                 response = resp['message']['content']
             except Exception as e:
                 self.optimizer.log_error(e)
-                response = "At your service, sir. Encountered an issue but optimizing now."
+                response = "The local language model is unavailable. Check that Ollama is running and the configured model is installed."
 
         self.memory.add(cmd, response)
         self.vector_memory.add(f"User: {cmd} | Jarvis: {response}")
