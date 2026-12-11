@@ -1,4 +1,49 @@
 # Python
 __pycache__/
 *.py[cod]
-# ... (full gitignore content here)
+*.pyo
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Environments and secrets
+.env
+.env.*
+!.env.example
+.venv/
+venv/
+ENV/
+
+# Runtime data and local databases
+chroma_db/
+jarvis_memory.json
+jarvis_brain.json
+jarvis_knowledge_base*
+jarvis_optimization.log
+*.sqlite
+*.sqlite3
+*.db
+
+# Node / Electron
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# Flutter / Dart
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+.pub-cache/
+build/
+coverage/
+
+# Packaging and generated artifacts
+dist/
+*.spec.bak
+*.log
+*.tmp
+.DS_Store
