@@ -1,4 +1,8 @@
+import hashlib
+import hmac
 import json
+import time
+import uuid
 
 import pytest
 from fastapi.testclient import TestClient
@@ -30,7 +34,8 @@ def test_capabilities_are_honest_and_fail_closed(creative_client):
     assert result["video_request_queue"] == "available"
     assert result["video_generation"] == "not_configured"
     assert result["immersive_runtime"] == "webxr_browser_path_implemented_hardware_unverified"
-    assert result["niko_runtime_bridge"] == "not_connected"
+    assert result["niko_runtime_bridge"] == "hmac_receiver_implemented_awaiting_secret_configuration"
+    assert result["bridge_secret_configured"] is False
 
 
 def test_avatar_proposal_requires_owner_approval(creative_client):
@@ -111,3 +116,90 @@ def test_virtual_presence_page_is_served_with_security_policy(creative_client):
     assert response.status_code == 200
     assert "requestSession" in response.text
     assert "frame-ancestors 'none'" in response.headers["content-security-policy"]
+
+
+
+def _signed_bridge_request(client, secret, body, *, timestamp=None, nonce=None, signature_override=None):
+    timestamp = str(timestamp if timestamp is not None else int(time.time()))
+    nonce = nonce or str(uuid.uuid4())
+    raw = json.dumps(body, separators=(",", ":")).encode()
+    signed = timestamp.encode() + b"." + nonce.encode() + b"." + raw
+    signature = hmac.new(secret.encode(), signed, hashlib.sha256).hexdigest()
+    return client.post(
+        "/bridge/creative/avatar-proposals",
+        content=raw,
+        headers={
+            "content-type": "application/json",
+            "x-jarvis-timestamp": timestamp,
+            "x-jarvis-nonce": nonce,
+            "x-jarvis-signature": signature_override or signature,
+        },
+    )
+
+
+def test_niko_bridge_requires_a_configured_secret(creative_client):
+    body = {
+        "event_id": str(uuid.uuid4()),
+        "proposal": {
+            "proposed_by": "niko", "display_name": "Niko", "body_style": "adaptive_humanoid",
+            "palette": ["#087F73", "#E4B65A"], "voice_style": "warm_confident",
+            "motion_style": "expressive", "environment": "studio",
+        },
+    }
+    assert _signed_bridge_request(creative_client, "x" * 32, body).status_code == 503
+
+
+def test_niko_bridge_accepts_signed_proposal_but_requires_owner_approval(creative_client, monkeypatch):
+    secret = "test-bridge-secret-" + ("x" * 40)
+    monkeypatch.setenv("JARVIS_NIKO_BRIDGE_SECRET", secret)
+    body = {
+        "event_id": str(uuid.uuid4()),
+        "proposal": {
+            "proposed_by": "niko", "display_name": "Niko Studio", "body_style": "adaptive_humanoid",
+            "palette": ["#087F73", "#E4B65A"], "voice_style": "warm_confident",
+            "motion_style": "expressive", "environment": "studio",
+        },
+    }
+    response = _signed_bridge_request(creative_client, secret, body)
+    assert response.status_code == 202
+    assert response.json()["status"] == "awaiting_owner_approval"
+    assert creative_client.get("/creative/avatars").json()["avatars"][-1]["profile"]["display_name"] == "Niko AI"
+    proposal_id = response.json()["proposal_id"]
+    approved = creative_client.post(f"/creative/avatars/niko/proposals/{proposal_id}/approve")
+    assert approved.status_code == 200
+
+
+def test_niko_bridge_rejects_bad_signature_and_replayed_nonce(creative_client, monkeypatch):
+    secret = "test-bridge-secret-" + ("y" * 40)
+    monkeypatch.setenv("JARVIS_NIKO_BRIDGE_SECRET", secret)
+    body = {
+        "event_id": str(uuid.uuid4()),
+        "proposal": {
+            "proposed_by": "niko", "display_name": "Niko", "body_style": "adaptive_humanoid",
+            "palette": ["#087F73"], "voice_style": "warm", "motion_style": "expressive",
+            "environment": "studio",
+        },
+    }
+    bad = _signed_bridge_request(creative_client, secret, body, signature_override="0" * 64)
+    assert bad.status_code == 401
+    nonce = str(uuid.uuid4())
+    first = _signed_bridge_request(creative_client, secret, body, nonce=nonce)
+    second = _signed_bridge_request(creative_client, secret, body, nonce=nonce)
+    assert first.status_code == 202
+    assert second.status_code == 409
+
+
+def test_niko_bridge_rejects_expired_and_non_niko_events(creative_client, monkeypatch):
+    secret = "test-bridge-secret-" + ("z" * 40)
+    monkeypatch.setenv("JARVIS_NIKO_BRIDGE_SECRET", secret)
+    expired = {
+        "event_id": str(uuid.uuid4()),
+        "proposal": {
+            "proposed_by": "niko", "display_name": "Niko", "body_style": "adaptive_humanoid",
+            "palette": ["#087F73"], "voice_style": "warm", "motion_style": "expressive",
+            "environment": "studio",
+        },
+    }
+    assert _signed_bridge_request(creative_client, secret, expired, timestamp=int(time.time()) - 600).status_code == 401
+    forged = {**expired, "event_id": str(uuid.uuid4()), "proposal": {**expired["proposal"], "proposed_by": "owner"}}
+    assert _signed_bridge_request(creative_client, secret, forged).status_code == 403
