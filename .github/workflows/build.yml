@@ -29,6 +29,7 @@ jobs:
           path: JarvisAppFlutter/build/app/outputs/flutter-apk/*.apk
 
   build-windows:
+    if: github.event_name != 'pull_request'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -44,6 +45,7 @@ jobs:
           path: dist/JARVIS_AI/JARVIS_AI.exe
 
   build-ios:
+    if: github.event_name != 'pull_request'
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
