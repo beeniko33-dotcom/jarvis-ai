@@ -34,7 +34,7 @@ def test_finance_is_fail_closed(client, command):
     response = client.post("/command", json={"command": command})
     assert response.status_code == 200
     assert "disabled" in response.json()["response"].lower()
-    assert "no signal or trade" in response.json()["response"].lower()
+    assert "no market signal or trade" in response.json()["response"].lower()
 
 
 def test_device_actions_are_not_claimed(client):
