@@ -72,6 +72,21 @@ class ConversationStore:
                     """,
                     rows,
                 )
+                # Bound storage to the latest 1,000 messages (about 500 turns)
+                # per local conversation.
+                connection.execute(
+                    """
+                    DELETE FROM messages
+                    WHERE conversation_id = ?
+                      AND sequence NOT IN (
+                          SELECT sequence FROM messages
+                          WHERE conversation_id = ?
+                          ORDER BY sequence DESC
+                          LIMIT 1000
+                      )
+                    """,
+                    (conversation_id, conversation_id),
+                )
 
     def recent_messages(
         self,
