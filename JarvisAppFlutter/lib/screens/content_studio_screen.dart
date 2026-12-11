@@ -108,7 +108,7 @@ class _ContentStudioScreenState extends State<ContentStudioScreen> {
                           rows.removeAt(index);
                           await _storage.write(key: _draftsKey, value: jsonEncode(rows));
                           if (mounted) Navigator.pop(sheetContext);
-                          if (mounted) _showSavedDrafts();
+                          if (mounted) await _showSavedDrafts();
                         },
                       ),
                     );
