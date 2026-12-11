@@ -47,11 +47,13 @@ class _BrowserScreenState extends State<BrowserScreen> {
   Future<void> _navigate() async {
     final raw = _address.text.trim();
     if (raw.isEmpty) return;
-    Uri? uri = Uri.tryParse(raw);
-    if (uri == null || !uri.hasAuthority || uri.host.isEmpty) {
+    Uri? uri;
+    if (raw.contains(RegExp(r'\\s')) || (!raw.contains('.') && !raw.contains('/'))) {
       uri = Uri.https('www.google.com', '/search', {'q': raw});
-    } else if (uri.scheme.isEmpty) {
-      uri = Uri.https(uri.host, uri.path.isEmpty ? '/' : uri.path);
+    } else if (raw.startsWith('http://') || raw.startsWith('https://')) {
+      uri = Uri.tryParse(raw);
+    } else {
+      uri = Uri.tryParse('https://$raw');
     }
     if (!const ['http', 'https'].contains(uri.scheme)) {
       setState(() => _error = 'Only HTTP and HTTPS websites are supported.');
