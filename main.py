@@ -62,6 +62,7 @@ class SelfAwareAgent:
                 self.vector_memory = VectorMemory()
             except Exception as exc:
                 self.optimizer.log_error(exc)
+        self.cloud_speech_enabled = os.getenv("JARVIS_CLOUD_SPEECH_ENABLED", "false").lower() == "true"
 
     def speak(self, text):
         print("JARVIS:", text)
@@ -73,14 +74,18 @@ class SelfAwareAgent:
                 self.optimizer.log_error(exc)
 
     def listen(self, device_index=None):
-        r = sr.Recognizer()
+        if not self.cloud_speech_enabled:
+            return None
+        recognizer = sr.Recognizer()
         try:
             with sr.Microphone(device_index=device_index) as source:
-                print(f"Listening on device {device_index}...")
-                audio = r.listen(source, timeout=5, phrase_time_limit=10)
-                return r.recognize_google(audio).lower()
-        except Exception as e:
-            self.optimizer.log_error(e)
+                print("Listening. Audio is sent to Google's speech recognition service.")
+                audio = recognizer.listen(source, timeout=5, phrase_time_limit=10)
+                return recognizer.recognize_google(audio).lower()
+        except sr.WaitTimeoutError:
+            return None
+        except Exception as exc:
+            self.optimizer.log_error(exc)
             return None
 
     def self_reflect(self, cmd, response):
@@ -156,22 +161,43 @@ class SelfAwareAgent:
 class JarvisApp:
     def __init__(self):
         self.agent = SelfAwareAgent()
-        print("Available microphones (including Bluetooth when paired):")
-        for idx, name in enumerate(sr.Microphone.list_microphone_names()):
-            print(f"{idx}: {name}")
-        # Recommend selecting external mic index for Bluetooth
 
     def run(self):
-        self.agent.speak("JARVIS online. Local assistant ready; unconfigured integrations remain disabled. Say Jarvis.")
+        if not self.agent.cloud_speech_enabled:
+            self.agent.speak(
+                "JARVIS online. Cloud microphone recognition is disabled by default. "
+                "Use text commands, or explicitly enable it in your local environment."
+            )
+            while True:
+                try:
+                    command = input("You: ").strip()
+                except (EOFError, KeyboardInterrupt):
+                    break
+                if command.lower() in {"exit", "quit"}:
+                    break
+                if command:
+                    self.agent.speak(self.agent.process_command(command))
+            return
+
+        self.agent.speak(
+            "JARVIS online. Cloud speech recognition is enabled. "
+            "Microphone audio may be sent to Google. Say Jarvis to begin."
+        )
+        try:
+            for idx, name in enumerate(sr.Microphone.list_microphone_names()):
+                print(f"Microphone {idx}: {name}")
+        except Exception as exc:
+            self.agent.optimizer.log_error(exc)
+
         while True:
-            cmd = self.agent.listen()  # Extend for device selection UI later
-            if cmd and "jarvis" in cmd:
+            command = self.agent.listen()
+            if command and "jarvis" in command:
                 self.agent.speak("At your service.")
-                follow = self.agent.listen()
-                if follow:
-                    self.agent.process_command(follow)
+                follow_up = self.agent.listen()
+                if follow_up:
+                    self.agent.speak(self.agent.process_command(follow_up))
             time.sleep(0.5)
 
-if __name__ == '__main__':
-    app = JarvisApp()
-    app.run()
+
+if __name__ == "__main__":
+    JarvisApp().run()
