@@ -53,7 +53,7 @@ class JarvisAgents:
                     self.description = description
 
                 def kickoff(self):
-                    return f"Fallback agent result for: {self.description}"
+                    return "Multi-agent research is unavailable: CrewAI is not installed. No web search or external task was performed."
 
             return SimpleCrew(task_description)
 
