@@ -148,7 +148,7 @@ class AdvancedBrain:
             cpu = psutil.cpu_percent(interval=0.1)
             memory = psutil.virtual_memory().percent
             disk = psutil.disk_usage(str(Path.cwd())).percent
-            return f"Verified system metrics:\\nCPU: {cpu}%\\nMemory: {memory}%\\nDisk: {disk}%"
+            return f"Verified system metrics:\nCPU: {cpu}%\nMemory: {memory}%\nDisk: {disk}%"
         except Exception:
             return "System diagnostics are unavailable in this runtime."
 
