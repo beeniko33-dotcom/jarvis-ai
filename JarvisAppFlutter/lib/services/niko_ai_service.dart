@@ -172,6 +172,44 @@ class NikoAiService {
     return body;
   }
 
+  Future<List<Map<String, dynamic>>> getTasks() async {
+    var response = await _client
+        .get(_uri('/functions/v1/niko-api/v1/tasks'), headers: _headers)
+        .timeout(const Duration(seconds: 15));
+    if (response.statusCode == 401 && _refreshToken.isNotEmpty) {
+      await _refreshSession();
+      response = await _client
+          .get(_uri('/functions/v1/niko-api/v1/tasks'), headers: _headers)
+          .timeout(const Duration(seconds: 15));
+    }
+    final body = _decodeBody(response.body);
+    if (response.statusCode != 200) {
+      throw Exception(_message(body, 'Niko task list failed (${response.statusCode}).'));
+    }
+    final rows = body['tasks'];
+    if (rows is! List) return [];
+    return rows.whereType<Map>().map((row) => Map<String, dynamic>.from(row)).toList();
+  }
+
+  Future<List<Map<String, dynamic>>> getMemories() async {
+    var response = await _client
+        .get(_uri('/functions/v1/niko-api/v1/memories'), headers: _headers)
+        .timeout(const Duration(seconds: 15));
+    if (response.statusCode == 401 && _refreshToken.isNotEmpty) {
+      await _refreshSession();
+      response = await _client
+          .get(_uri('/functions/v1/niko-api/v1/memories'), headers: _headers)
+          .timeout(const Duration(seconds: 15));
+    }
+    final body = _decodeBody(response.body);
+    if (response.statusCode != 200) {
+      throw Exception(_message(body, 'Niko memory list failed (${response.statusCode}).'));
+    }
+    final rows = body['memories'];
+    if (rows is! List) return [];
+    return rows.whereType<Map>().map((row) => Map<String, dynamic>.from(row)).toList();
+  }
+
   Future<List<Map<String, dynamic>>> getTools() async {
     var response = await _client
         .get(_uri('/functions/v1/niko-api/v1/tools'), headers: _headers)
