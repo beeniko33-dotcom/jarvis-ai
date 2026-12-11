@@ -37,7 +37,7 @@ uvicorn api.bridge:app --host 127.0.0.1 --port 8000
 
 Open http://127.0.0.1:8000. The development server is intended for localhost only. The public `/healthz` endpoint reports liveness; `/diagnostic`, `/command`, and `/conversation` require a bearer token when one is configured.
 
-For local Ollama chat, install Ollama separately, pull the configured model (default `llama3`), and start the Ollama service. The API will truthfully report a degraded/fallback runtime if optional dependencies are unavailable. The browser and mobile clients can restore the latest 50 single-user conversation messages from the authenticated `/conversation` endpoint.
+For local Ollama chat, install Ollama separately, pull the configured model (default `llama3`), and start the Ollama service. The API will truthfully report a degraded/fallback runtime if optional dependencies are unavailable. The browser and mobile clients can restore the latest 50 single-user conversation messages from the authenticated `/conversation` endpoint. Desktop microphone wake-word mode is disabled by default; setting `JARVIS_CLOUD_SPEECH_ENABLED=true` explicitly enables Google speech recognition, which may transmit microphone audio to Google.
 
 ## Production API configuration
 
@@ -53,7 +53,7 @@ Set these values through the hosting platform's secret/environment configuration
 - `JARVIS_API_TOKEN=<64-character-hex-token>`
 - `JARVIS_ALLOWED_ORIGINS=https://your-exact-frontend-origin`
 
-Production private endpoints fail closed if the token is missing. The browser HUD and Flutter client accept the token for the current session; neither persists it to disk. WebSocket authentication uses a subprotocol header, not a URL query parameter.
+Production private endpoints fail closed if the token is missing. The browser HUD and Flutter client accept the token for the current session; neither persists it to disk. Desktop voice is text-first by default; cloud speech recognition requires explicit opt-in. WebSocket authentication uses a subprotocol header, not a URL query parameter.
 
 **Important:** the current API uses one shared bearer token and is single-user. It does not yet provide account identity, tenant isolation, per-user memory separation, refresh tokens, or role-based access. Do not expose it as a multi-user SaaS until those controls are implemented and independently tested.
 
