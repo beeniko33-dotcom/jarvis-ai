@@ -58,6 +58,7 @@ fi
 
 python3 - "$PROJECT_DIR" <<'PY'
 import plistlib
+import re
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -131,6 +132,7 @@ if not any(
     )
 
 application.set(f"{{{android_ns}}}label", "Niko AI + JARVIS")
+application.set(f"{{{android_ns}}}usesCleartextTraffic", "false")
 application.set(
     f"{{{android_ns}}}networkSecurityConfig",
     "@xml/network_security_config",
@@ -167,6 +169,35 @@ info["NSAppTransportSecurity"] = {"NSAllowsLocalNetworking": True}
 info.pop("UIBackgroundModes", None)
 with plist_path.open("wb") as target:
     plistlib.dump(info, target)
+
+# Flutter's generated Android project replaces the tracked native Gradle files.
+# Re-apply an installable QA signing config after every regeneration.
+gradle_candidates = [
+    project / "android/app/build.gradle",
+    project / "android/app/build.gradle.kts",
+]
+gradle_path = next((path for path in gradle_candidates if path.is_file()), None)
+if gradle_path is None:
+    raise SystemExit("Generated Android app Gradle file was not found.")
+gradle = gradle_path.read_text(encoding="utf-8")
+if "signingConfigs.debug" not in gradle and 'signingConfigs.getByName("debug")' not in gradle:
+    if gradle_path.name.endswith(".kts"):
+        gradle, count = re.subn(
+            r"(release\\s*\\{)",
+            r'\\1\\n            signingConfig = signingConfigs.getByName("debug")',
+            gradle,
+            count=1,
+        )
+    else:
+        gradle, count = re.subn(
+            r"(release\\s*\\{)",
+            r"\\1\\n            signingConfig signingConfigs.debug",
+            gradle,
+            count=1,
+        )
+    if count != 1:
+        raise SystemExit("Could not insert QA signing config into generated Gradle release build.")
+    gradle_path.write_text(gradle, encoding="utf-8")
 PY
 
 echo "Android and iOS native scaffolding regenerated."
