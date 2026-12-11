@@ -6,7 +6,9 @@ set -e
 
 echo "=== Building JARVIS Mobile App ==="
 
-cd "$(dirname "$0")/JarvisAppFlutter"
+ROOT_DIR="$(cd "$(dirname "$0")" && pwd)"
+bash "$ROOT_DIR/bootstrap_mobile.sh"
+cd "$ROOT_DIR/JarvisAppFlutter"
 
 echo "1. Getting Flutter dependencies..."
 flutter pub get
