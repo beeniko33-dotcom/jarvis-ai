@@ -164,6 +164,9 @@ def test_niko_bridge_accepts_signed_proposal_but_requires_owner_approval(creativ
     assert response.status_code == 202
     assert response.json()["status"] == "awaiting_owner_approval"
     assert creative_client.get("/creative/avatars").json()["avatars"][-1]["profile"]["display_name"] == "Niko AI"
+    queue = creative_client.get("/creative/avatar-proposals").json()["proposals"]
+    assert queue[0]["proposal_id"] == response.json()["proposal_id"]
+    assert queue[0]["proposed_by"] == "niko"
     proposal_id = response.json()["proposal_id"]
     approved = creative_client.post(f"/creative/avatars/niko/proposals/{proposal_id}/approve")
     assert approved.status_code == 200
