@@ -13,7 +13,7 @@ pip install -r requirements.txt
 pip install pyinstaller requests
 
 echo "2. Building executable..."
-pyinstaller jarvis.spec --onefile --windowed
+pyinstaller jarvis.spec
 
 echo "3. Locating output files..."
 ls -la dist/
