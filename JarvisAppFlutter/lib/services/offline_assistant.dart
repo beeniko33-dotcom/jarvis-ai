@@ -1,9 +1,7 @@
 import 'dart:convert';
-
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
-/// A small, deterministic on-device assistant. It does not require network access
-/// or an API key. It deliberately does not execute device, financial, or shell actions.
+/// Deterministic local fallback. No shell, financial, device-control or network actions.
 class OfflineAssistant {
   static const _storage = FlutterSecureStorage();
   static const _notesKey = 'jarvis_standalone_notes_v1';
@@ -12,17 +10,14 @@ class OfflineAssistant {
     final text = input.trim();
     final lower = text.toLowerCase();
     if (lower.isEmpty) return 'Tell me what you need help with.';
-
     if (RegExp(r'^(hi|hello|hey|good morning|good afternoon|good evening)\b').hasMatch(lower)) {
       final hour = DateTime.now().hour;
-      final greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
-      return '$greeting. JARVIS standalone mode is ready. I can help with notes, simple calculations, date and time, and general guidance without an internet connection.';
+      return '${hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'}. JARVIS standalone mode is ready.';
     }
     if (RegExp(r'\b(time|what time)\b').hasMatch(lower)) {
       final now = DateTime.now();
       final h = now.hour % 12 == 0 ? 12 : now.hour % 12;
-      final m = now.minute.toString().padLeft(2, '0');
-      return 'Your device time is $h:$m ${now.hour < 12 ? 'AM' : 'PM'}.';
+      return 'Your device time is $h:${now.minute.toString().padLeft(2, '0')} ${now.hour < 12 ? 'AM' : 'PM'}.';
     }
     if (RegExp(r'\b(date|today|what day)\b').hasMatch(lower)) {
       final now = DateTime.now();
@@ -35,7 +30,7 @@ class OfflineAssistant {
       final notes = await _readNotes();
       notes.add({'text': remember.group(1)!.trim(), 'savedAt': DateTime.now().toIso8601String()});
       await _storage.write(key: _notesKey, value: jsonEncode(notes));
-      return 'Saved on this device. Your note is stored locally and does not require the JARVIS API.';
+      return 'Saved securely on this device.';
     }
     if (lower.contains('show notes') || lower.contains('list notes') || lower == 'my notes') {
       final notes = await _readNotes();
@@ -46,7 +41,7 @@ class OfflineAssistant {
       await _storage.delete(key: _notesKey);
       return 'Local notes cleared from this device.';
     }
-    final arithmetic = RegExp(r'^\s*(-?\d+(?:\\.\d+)?)\s*([+*/-])\s*(-?\d+(?:\\.\d+)?)\s*[?=]?\s*$').firstMatch(text);
+    final arithmetic = RegExp(r'^\s*(-?\d+(?:\.\d+)?)\s*([+*/-])\s*(-?\d+(?:\.\d+)?)\s*[?=]?\s*$').firstMatch(text);
     if (arithmetic != null) {
       final a = double.parse(arithmetic.group(1)!);
       final b = double.parse(arithmetic.group(3)!);
@@ -56,12 +51,12 @@ class OfflineAssistant {
       return 'The answer is ${value == value.roundToDouble() ? value.toInt() : value}.';
     }
     if (RegExp(r'\b(forex|trade|trading|payment|transfer money|buy|sell|unlock|shutdown|reboot|execute command)\b').hasMatch(lower)) {
-      return 'Standalone mode cannot execute financial, device, or external actions. No action was taken. Forex remains paper-only.';
+      return 'No action was taken. Standalone mode cannot execute financial, device or external actions. Forex remains paper-only.';
     }
     if (lower.contains('help') || lower.contains('what can you do')) {
-      return 'In standalone mode I can greet you, tell local date and time, calculate simple expressions (for example 12 * 8), and save/list/clear private notes on this device. Internet AI, live data, and external actions need their separately configured services.';
+      return 'I can handle notes, date/time, simple calculations and built-in guidance offline. Open-ended AI and external services need optional providers.';
     }
-    return 'I am running in standalone offline mode, so the cloud AI is not required for basic tasks. I can currently handle notes, date/time, simple arithmetic and general built-in guidance. For open-ended reasoning, reconnect the optional AI service.';
+    return 'I am running locally. I can currently handle notes, date/time and simple calculations. Open-ended reasoning needs an optional AI model/provider.';
   }
 
   static Future<List<Map<String, dynamic>>> _readNotes() async {
