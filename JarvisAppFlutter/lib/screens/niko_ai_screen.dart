@@ -116,11 +116,12 @@ class _NikoAiScreenState extends State<NikoAiScreen> {
         final results = await Future.wait([
           _service.getRuntimeStatus(),
           _service.getTools(),
+          _service.getMemories(),
         ]);
         final runtime = results[0] as Map<String, dynamic>;
         final self = runtime['self'] is Map
             ? Map<String, dynamic>.from(runtime['self'] as Map)
-            : <String, dynamic>{};
+            : Map<String, dynamic>.from(runtime);
         final capabilities = self['capabilities'] is Map
             ? Map<String, dynamic>.from(self['capabilities'] as Map)
             : <String, dynamic>{};
@@ -128,11 +129,17 @@ class _NikoAiScreenState extends State<NikoAiScreen> {
             ? Map<String, dynamic>.from(self['constraints'] as Map)
             : <String, dynamic>{};
         final tools = results[1] as List<Map<String, dynamic>>;
+        final memories = results[2] as List<Map<String, dynamic>>;
         final connectedTools = tools.where((tool) => tool['connected'] == true).length;
-        final research = capabilities['web_research'] == true ? 'research configured' : 'research unavailable';
-        final memory = capabilities['persistent_memory'] == true ? 'memory service configured' : 'memory unavailable';
-        final execution = constraints['external_execution'] == true ? 'external execution enabled' : 'external execution disabled';
-        summary = '$research · $memory · $connectedTools connected tools · $execution';
+        final chat = capabilities['streaming_chat'] == true
+            ? 'provider chat permitted'
+            : 'provider chat paused by QA policy';
+        final memory = '${memories.length} tenant-scoped memories';
+        final execution = self['external_execution_available'] == true ||
+                constraints['external_execution'] == true
+            ? 'external execution enabled'
+            : 'external execution disabled';
+        summary = '$chat · $memory · $connectedTools connected tools · $execution';
       } catch (_) {
         // Optional diagnostics must not disable a healthy Niko chat provider.
       }
@@ -176,8 +183,8 @@ class _NikoAiScreenState extends State<NikoAiScreen> {
       setState(() {
         _messages.removeLast();
         _messages.add(_NikoMessage(response, fromUser: false));
-        _status = _specialistPanel
-            ? 'Specialist panel completed · evidence and synthesis returned'
+        _status = _specialistPanel && response.toLowerCase().contains('queued')
+            ? 'Specialist work queued · not started'
             : 'Niko response received';
       });
     } catch (error) {
