@@ -104,7 +104,7 @@ class MinimalFallbackAgent:
     def process_command(self, command: str) -> str:
         lowered = command.lower()
         if any(term in lowered for term in ("forex", "trade", "trading", "eurusd", "gbpusd", "usdjpy", "gold")):
-            return "Forex intelligence is unavailable: no verified live market-data provider is configured. No signal or trade was generated."
+            return "Forex intelligence is disabled until a verified live market-data provider is connected. No market signal or trade was generated."
         if any(term in lowered for term in ("device", "control", "execute", "lights", "thermostat", "lock", "tv")):
             return "Device automation is not connected. No device action was taken."
         if "time" in lowered or "clock" in lowered:
