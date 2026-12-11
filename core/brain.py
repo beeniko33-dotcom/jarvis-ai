@@ -25,7 +25,16 @@ except ImportError:
 
 class AdvancedBrain:
     def __init__(self, knowledge_path: str | None = None):
-        self.knowledge_path = Path(knowledge_path or os.getenv("JARVIS_KNOWLEDGE_PATH", "jarvis_brain.json"))
+        self.knowledge_path = Path(
+            knowledge_path or os.getenv("JARVIS_KNOWLEDGE_PATH", "jarvis_brain.json")
+        )
+        try:
+            self.max_knowledge_entries = max(
+                100,
+                min(int(os.getenv("JARVIS_KNOWLEDGE_MAX_ENTRIES", "1000")), 10000),
+            )
+        except ValueError:
+            self.max_knowledge_entries = 1000
         self.knowledge_base: dict[str, Any] = {}
         self.forex_preference = "balanced"
         self.self_learning_enabled = False
@@ -47,10 +56,24 @@ class AdvancedBrain:
         self.knowledge_path.parent.mkdir(parents=True, exist_ok=True)
         temporary = self.knowledge_path.with_suffix(self.knowledge_path.suffix + ".tmp")
         temporary.write_text(
-            json.dumps({"knowledge": self.knowledge_base, "updated": datetime.now().astimezone().isoformat()}, indent=2),
+            json.dumps(
+                {
+                    "knowledge": self.knowledge_base,
+                    "updated": datetime.now().astimezone().isoformat(),
+                },
+                indent=2,
+            ),
             encoding="utf-8",
         )
         temporary.replace(self.knowledge_path)
+
+    def _store_knowledge(self, item: str) -> None:
+        self.knowledge_base[datetime.now().astimezone().isoformat()] = item
+        if len(self.knowledge_base) > self.max_knowledge_entries:
+            stale_keys = sorted(self.knowledge_base)[:-self.max_knowledge_entries]
+            for key in stale_keys:
+                self.knowledge_base.pop(key, None)
+        self._save_knowledge()
 
     def process_command(self, command: str) -> str:
         text = command.strip()
@@ -62,22 +85,35 @@ class AdvancedBrain:
             return f"The current time is {datetime.now().astimezone().strftime('%I:%M %p %Z')}."
         if "date" in lowered:
             return f"Today is {datetime.now().astimezone().strftime('%A, %B %d, %Y')}."
-        if any(term in lowered for term in ("forex", "trade", "trading", "eurusd", "gbpusd", "usdjpy", "gold")):
-            return "Forex intelligence is disabled until a verified market-data provider and paper-trading test suite are connected. No signal or trade was generated."
-        if any(term in lowered for term in ("device", "control", "execute", "lights", "thermostat", "tv", "lock")):
-            return "Device automation is not connected to an authenticated approval workflow. No device action was taken."
-        if any(term in lowered for term in ("nmap", "msf", "exploit", "nikto", "hacking", "whois", "sqlmap", "hydra", "john", "masscan", "theharvester", "metasploit")):
+
+        if any(
+            term in lowered
+            for term in ("forex", "trade", "trading", "eurusd", "gbpusd", "usdjpy", "gold")
+        ):
+            return (
+                "Forex intelligence is disabled until verified market data and paper-trading "
+                "tests are connected. No market signal or trade was generated."
+            )
+        if any(
+            term in lowered
+            for term in ("device", "control", "execute", "lights", "thermostat", "tv", "lock")
+        ):
+            return "Device automation is not connected. No device action was taken."
+        if any(
+            term in lowered
+            for term in (
+                "nmap", "msf", "exploit", "nikto", "hacking", "whois", "sqlmap",
+                "hydra", "john", "masscan", "theharvester", "metasploit",
+            )
+        ):
             return "Security-tool execution is disabled. No command was executed."
-        if "diagnostic" in lowered or "status" in lowered or "cpu" in lowered or "ram" in lowered:
-            return self._get_system_diagnostics()
-        if "consciousness" in lowered or "awareness" in lowered or "who are you" in lowered:
-            return "I am JARVIS, an AI assistant. I do not possess consciousness or subjective awareness."
+
+        # Explicit memory requests must be handled before generic status/diagnostic keywords.
         if lowered.startswith("learn "):
             item = text[6:].strip()
             if not item:
                 return "Tell me what you would like JARVIS to remember."
-            self.knowledge_base[datetime.now().astimezone().isoformat()] = item
-            self._save_knowledge()
+            self._store_knowledge(item)
             return "Saved that note to local JARVIS knowledge."
         if lowered.startswith("remember "):
             item = text[len("remember "):].strip()
@@ -86,6 +122,11 @@ class AdvancedBrain:
                 return "Saved that note to local JARVIS knowledge."
         if "remember" in lowered:
             return f"JARVIS has {len(self.knowledge_base)} locally stored knowledge entries."
+
+        if "diagnostic" in lowered or "status" in lowered or "cpu" in lowered or "ram" in lowered:
+            return self._get_system_diagnostics()
+        if "consciousness" in lowered or "awareness" in lowered or "who are you" in lowered:
+            return "I am JARVIS, an AI assistant. I do not possess consciousness or subjective awareness."
         if any(term in lowered for term in ("search", "research", "news")):
             return "Live research is unavailable: no verified search provider is configured. No live sources were queried."
 
@@ -107,7 +148,7 @@ class AdvancedBrain:
             cpu = psutil.cpu_percent(interval=0.1)
             memory = psutil.virtual_memory().percent
             disk = psutil.disk_usage(str(Path.cwd())).percent
-            return f"Verified system metrics:\nCPU: {cpu}%\nMemory: {memory}%\nDisk: {disk}%"
+            return f"Verified system metrics:\\nCPU: {cpu}%\\nMemory: {memory}%\\nDisk: {disk}%"
         except Exception:
             return "System diagnostics are unavailable in this runtime."
 
