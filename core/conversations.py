@@ -60,8 +60,8 @@ class ConversationStore:
             raise ValueError("conversation_id must contain 1–128 characters")
         timestamp = datetime.now(timezone.utc).isoformat()
         rows = [
-            (str(uuid.uuid4()), conversation_id, "user", user_message, timestamp),
-            (str(uuid.uuid4()), conversation_id, "assistant", assistant_message, timestamp),
+            (str(uuid.uuid4()), conversation_id, "user", str(user_message)[:4000], timestamp),
+            (str(uuid.uuid4()), conversation_id, "assistant", str(assistant_message)[:20000], timestamp),
         ]
         with closing(self._connect()) as connection:
             with connection:
