@@ -49,28 +49,37 @@ ET.register_namespace("android", android_ns)
 manifest_path = project / "android/app/src/main/AndroidManifest.xml"
 tree = ET.parse(manifest_path)
 root = tree.getroot()
+application = root.find("application")
+if application is None:
+    raise SystemExit("Generated Android manifest has no application element.")
+
+# Keep Android manifest element order valid: permissions, queries, application.
+queries = root.find("queries")
+if queries is not None and list(root).index(queries) > list(root).index(application):
+    root.remove(queries)
+    root.insert(list(root).index(application), queries)
+if queries is None:
+    queries = ET.Element("queries")
+    root.insert(list(root).index(application), queries)
 
 required_permissions = {
     "android.permission.INTERNET",
     "android.permission.ACCESS_NETWORK_STATE",
     "android.permission.RECORD_AUDIO",
 }
-existing = {
+existing_permissions = {
     item.get(f"{{{android_ns}}}name")
     for item in root.findall("uses-permission")
 }
-for permission in sorted(required_permissions - existing):
-    ET.SubElement(root, "uses-permission", {f"{{{android_ns}}}name": permission})
-
-application = root.find("application")
-if application is None:
-    raise SystemExit("Generated Android manifest has no application element.")
+insert_at = list(root).index(queries)
+for permission in sorted(required_permissions - existing_permissions):
+    root.insert(
+        insert_at,
+        ET.Element("uses-permission", {f"{{{android_ns}}}name": permission}),
+    )
+    insert_at += 1
 
 # Android 11+ package visibility for the platform speech recognition service.
-queries = root.find("queries")
-if queries is None:
-    queries = ET.Element("queries")
-    root.insert(list(root).index(application), queries)
 speech_action = "android.speech.RecognitionService"
 existing_actions = {
     action.get(f"{{{android_ns}}}name")
@@ -79,6 +88,7 @@ existing_actions = {
 if speech_action not in existing_actions:
     intent = ET.SubElement(queries, "intent")
     ET.SubElement(intent, "action", {f"{{{android_ns}}}name": speech_action})
+
 application.set(f"{{{android_ns}}}label", "JARVIS AI")
 application.set(
     f"{{{android_ns}}}networkSecurityConfig",
