@@ -28,6 +28,7 @@ This repository is a personal-assistant prototype, not yet a production multi-te
 4. Start: `uvicorn api.bridge:app --host 127.0.0.1 --port 8000`.
 5. Check liveness: `GET /healthz`.
 6. Check private diagnostics: `GET /diagnostic` (add `Authorization: Bearer <token>` when a token is configured).
+7. Retrieve the latest 50 messages: `GET /conversation` (same bearer-token requirement). The SQLite store retains at most 1,000 messages per local conversation; it is single-user and not encrypted at rest.
 
 ## Production container
 
