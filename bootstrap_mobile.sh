@@ -1,0 +1,108 @@
+#!/usr/bin/env bash
+# Regenerate missing native Flutter scaffolding without touching Dart source.
+set -euo pipefail
+
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PROJECT_DIR="$ROOT_DIR/JarvisAppFlutter"
+
+if [[ ! -d "$PROJECT_DIR" ]]; then
+  echo "Flutter project directory not found: $PROJECT_DIR" >&2
+  exit 1
+fi
+if ! command -v flutter >/dev/null 2>&1; then
+  echo "Flutter SDK is required. Install Flutter stable first." >&2
+  exit 1
+fi
+
+# The checked-in Android/iOS folders were incomplete (no Gradle wrapper and
+# an incomplete Xcode project). Replace only those generated native folders.
+if [[ -x "$PROJECT_DIR/android/gradlew" && -s "$PROJECT_DIR/ios/Runner.xcodeproj/project.pbxproj" && -f "$PROJECT_DIR/ios/Podfile" ]]; then
+  echo "Native Flutter scaffolding is already present."
+  exit 0
+fi
+
+TEMP_DIR="$(mktemp -d)"
+trap 'rm -rf "$TEMP_DIR"' EXIT
+GENERATED="$TEMP_DIR/jarvis_app_flutter"
+
+flutter create \
+  --platforms=android,ios \
+  --project-name jarvis_app_flutter \
+  --org com.jarvis.ai \
+  --no-pub \
+  "$GENERATED"
+
+rm -rf "$PROJECT_DIR/android" "$PROJECT_DIR/ios"
+cp -R "$GENERATED/android" "$PROJECT_DIR/android"
+cp -R "$GENERATED/ios" "$PROJECT_DIR/ios"
+
+python3 - "$PROJECT_DIR" <<'PY'
+import plistlib
+import sys
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+project = Path(sys.argv[1])
+android_ns = "http://schemas.android.com/apk/res/android"
+ET.register_namespace("android", android_ns)
+
+manifest_path = project / "android/app/src/main/AndroidManifest.xml"
+tree = ET.parse(manifest_path)
+root = tree.getroot()
+
+required_permissions = {
+    "android.permission.INTERNET",
+    "android.permission.ACCESS_NETWORK_STATE",
+    "android.permission.RECORD_AUDIO",
+}
+existing = {
+    item.get(f"{{{android_ns}}}name")
+    for item in root.findall("uses-permission")
+}
+for permission in sorted(required_permissions - existing):
+    ET.SubElement(root, "uses-permission", {f"{{{android_ns}}}name": permission})
+
+application = root.find("application")
+if application is None:
+    raise SystemExit("Generated Android manifest has no application element.")
+application.set(f"{{{android_ns}}}label", "JARVIS AI")
+application.set(
+    f"{{{android_ns}}}networkSecurityConfig",
+    "@xml/network_security_config",
+)
+tree.write(manifest_path, encoding="utf-8", xml_declaration=True)
+
+network_config = project / "android/app/src/main/res/xml/network_security_config.xml"
+network_config.parent.mkdir(parents=True, exist_ok=True)
+network_config.write_text(
+    """<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">10.0.2.2</domain>
+        <domain includeSubdomains="false">localhost</domain>
+        <domain includeSubdomains="false">127.0.0.1</domain>
+    </domain-config>
+</network-security-config>
+""",
+    encoding="utf-8",
+)
+
+plist_path = project / "ios/Runner/Info.plist"
+with plist_path.open("rb") as source:
+    info = plistlib.load(source)
+info["CFBundleDisplayName"] = "JARVIS AI"
+info["NSMicrophoneUsageDescription"] = (
+    "JARVIS uses the microphone only when you activate voice input."
+)
+info["NSSpeechRecognitionUsageDescription"] = (
+    "JARVIS converts your spoken command into text when you activate voice input."
+)
+info["NSAppTransportSecurity"] = {"NSAllowsLocalNetworking": True}
+info.pop("UIBackgroundModes", None)
+with plist_path.open("wb") as target:
+    plistlib.dump(info, target)
+PY
+
+echo "Android and iOS native scaffolding regenerated."
+echo "Next run: cd JarvisAppFlutter && flutter pub get"
