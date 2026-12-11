@@ -29,7 +29,8 @@ def test_capabilities_are_honest_and_fail_closed(creative_client):
     result = creative_client.get("/creative/capabilities").json()
     assert result["video_request_queue"] == "available"
     assert result["video_generation"] == "not_configured"
-    assert result["immersive_runtime"] == "not_installed"
+    assert result["immersive_runtime"] == "webxr_browser_path_implemented_hardware_unverified"
+    assert result["niko_runtime_bridge"] == "not_connected"
 
 
 def test_avatar_proposal_requires_owner_approval(creative_client):
