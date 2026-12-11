@@ -123,7 +123,7 @@ class ApiService {
 
     // Keep the cloud request bounded. If it is unreachable, the local assistant
     // answers on-device instead of leaving the UI stuck or timing out indefinitely.
-    if (_bearerToken.isNotEmpty && _baseUrl.isNotEmpty) {
+    final isLoopback = const ['127.0.0.1', 'localhost'].contains(Uri.tryParse(_baseUrl)?.host);\n    if (_baseUrl.isNotEmpty && (isLoopback || _bearerToken.isNotEmpty)) {
       try {
         final response = await http.post(
           Uri.parse('$_baseUrl/command'),
