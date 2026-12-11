@@ -155,6 +155,42 @@ class NikoAiService {
         item is Map && item['tier'] == 'free' && item['enabled'] == true);
   }
 
+  Future<Map<String, dynamic>> getRuntimeStatus() async {
+    var response = await _client
+        .get(_uri('/functions/v1/niko-api/v1/self'), headers: _headers)
+        .timeout(const Duration(seconds: 15));
+    if (response.statusCode == 401 && _refreshToken.isNotEmpty) {
+      await _refreshSession();
+      response = await _client
+          .get(_uri('/functions/v1/niko-api/v1/self'), headers: _headers)
+          .timeout(const Duration(seconds: 15));
+    }
+    final body = _decodeBody(response.body);
+    if (response.statusCode != 200) {
+      throw Exception(_message(body, 'Niko runtime status failed (${response.statusCode}).'));
+    }
+    return body;
+  }
+
+  Future<List<Map<String, dynamic>>> getTools() async {
+    var response = await _client
+        .get(_uri('/functions/v1/niko-api/v1/tools'), headers: _headers)
+        .timeout(const Duration(seconds: 15));
+    if (response.statusCode == 401 && _refreshToken.isNotEmpty) {
+      await _refreshSession();
+      response = await _client
+          .get(_uri('/functions/v1/niko-api/v1/tools'), headers: _headers)
+          .timeout(const Duration(seconds: 15));
+    }
+    final body = _decodeBody(response.body);
+    if (response.statusCode != 200) {
+      throw Exception(_message(body, 'Niko tools status failed (${response.statusCode}).'));
+    }
+    final tools = body['tools'];
+    if (tools is! List) return [];
+    return tools.whereType<Map>().map((row) => Map<String, dynamic>.from(row)).toList();
+  }
+
   Future<String> sendMessage(
     String message, {
     String agentKey = 'niko-orchestrator',
