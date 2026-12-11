@@ -75,4 +75,4 @@ Open **Connection settings** inside the mobile app.
 
 ## Current limitations
 
-The mobile app connects to the shared single-user JARVIS API token. Per-user identity, tenant isolation, and secure multi-account token storage are not yet implemented. Finance, trading, device automation, and remote security actions remain disabled until their server-side connectors and approval tests exist.
+The mobile app connects to the shared single-user JARVIS API token and can restore the last 50 messages from the server-side SQLite conversation store. Per-user identity, tenant isolation, and secure multi-account token storage are not yet implemented. Finance, trading, device automation, and remote security actions remain disabled until their server-side connectors and approval tests exist.
