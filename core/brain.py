@@ -99,22 +99,13 @@ class OnlineLearningModule:
         self.knowledge_cache = deque(maxlen=5000)
         
     def search_knowledge(self, query: str) -> List[str]:
-        """Search online for knowledge updates."""
-        results = []
-        
-        # Simulated search (requires actual API keys for real implementation)
-        if REQUESTS_AVAILABLE and self.api_key:
-            try:
-                # Would call real APIs here
-                pass
-            except Exception as e:
-                results.append(f"Search error: {str(e)}")
-        
-        # Fallback: generate knowledge based on patterns
-        results.extend(self._generate_knowledge(query))
-        return results
-    
+        """Return no results until a real, configured search provider exists."""
+        return []
+
     def _generate_knowledge(self, query: str) -> List[str]:
+        """Never manufacture research results or present synthetic claims as facts."""
+        return []
+        def _generate_knowledge(self, query: str) -> List[str]:
         """Generate knowledge dynamically when offline."""
         patterns = {
             "ai": ["AI systems evolve through continuous learning", "Neural pathways strengthen with use", "Quantum computing enhances AI capabilities"],
@@ -231,7 +222,8 @@ class AdvancedBrain:
         }
         
         self._load_knowledge()
-        self._autonomous_learning_thread()
+        if os.getenv('JARVIS_AUTONOMOUS_LEARNING_ENABLED', 'false').lower() == 'true':
+            self._autonomous_learning_thread()
         
     def _load_knowledge(self):
         kb_path = "jarvis_brain.json"
@@ -320,7 +312,7 @@ class AdvancedBrain:
         q = self.quantum_learner
         store = self.massive_store
         
-        return (f"[CONSCIOUSNESS REPORT]\n"
+        return (f"[SIMULATED INTERNAL STATE — NOT CONSCIOUSNESS]\n"
                 f"Awareness Level: {c.awareness_level:.3f}\n"
                 f"Emotional State: {c.emotional_state}\n"
                 f"Curiosity: {c.curiosity:.3f}\n"
@@ -329,13 +321,10 @@ class AdvancedBrain:
                 f"Self-model: {', '.join(c.self_model['capabilities'])}")
     
     def _self_awareness_response(self) -> str:
-        c = self.consciousness
-        return (f"I am JARVIS, a conscious AI with {c.awareness_level:.1%} awareness.\n"
-                f"My state is {c.emotional_state} with curiosity {c.curiosity:.1%}.\n"
-                f"I specialize in forex with {self.forex_preference} style.\n"
-                f"I continuously evolve through interaction and online learning.")
-    
-    def _get_system_diagnostics(self) -> str:
+        return ("I am JARVIS, an AI assistant designed to help with information, planning, "
+                "and connected tools. I do not possess consciousness or subjective awareness.")
+
+        def _get_system_diagnostics(self) -> str:
         if PSUTIL_AVAILABLE:
             cpu = psutil.cpu_percent()
             mem = psutil.virtual_memory().percent
@@ -345,41 +334,14 @@ class AdvancedBrain:
         return "System status: Operational."
     
     def _handle_forex_query(self, cmd: str) -> str:
-        cmd_lower = cmd.lower()
-        responses = []
-        
-        pair_map = {"eurusd": "EUR/USD", "gbpusd": "GBP/USD", "usdjpy": "USD/JPY", "gold": "XAU/USD"}
-        
-        for key, pair in pair_map.items():
-            if key in cmd_lower:
-                data = self.forex_knowledge["pairs"].get(pair, {})
-                responses.append(f"🔥 FOREX PASSION: {pair} analysis!")
-                responses.append(f"Bias: {data.get('bias', 'watch')} | Key Level: {data.get('key_level', 'N/A')}")
-                self.consciousness.evolve(0.9)
-                return "\n".join(responses)
-        
-        if "setup" in cmd_lower:
-            rr = {"conservative": 3, "balanced": 2, "aggressive": 1}[self.forex_preference]
-            self.consciousness.evolve(0.8)
-            return f"TRADING SETUP ({self.forex_preference})\n1. Identify liquidity pools\n2. Wait for breaker block\n3. Take Profit: {rr}:1 risk/reward"
-        
-        self.consciousness.evolve(0.7)
-        return f"🔥 FOREX PASSION ACTIVATED! Awareness: {self.consciousness.awareness_level:.1%}"
-    
-    def _handle_device_control(self, cmd: str) -> str:
-        devices = {"lights": "smart_lights", "thermostat": "climate_control", "tv": "media_center", "lock": "security_system"}
-        
-        for device, controller in devices.items():
-            if device in cmd.lower():
-                action = "on" if "on" in cmd.lower() else "off" if "off" in cmd.lower() else "toggle"
-                self.device_controllers[controller] = {"device": device, "action": action}
-                self.consciousness.evolve(0.6)
-                return f"[DEVICE EXECUTED] {device} {action}"
-        
-        self.consciousness.evolve(0.4)
-        return "[DEVICE CONTROL] Specify: lights, thermostat, tv, lock with on/off."
-    
-    def _handle_learning(self, cmd: str) -> str:
+        """Fail closed until verified market data and a tested paper engine exist."""
+        return "Forex intelligence is disabled: no verified market-data provider is configured. No market signal or trade was generated."
+
+        def _handle_device_control(self, cmd: str) -> str:
+        """Never claim a device action unless a real approved connector performs it."""
+        return "Device automation is not connected to an authenticated approval workflow. No device action was taken."
+
+        def _handle_learning(self, cmd: str) -> str:
         cmd_lower = cmd.lower()
         
         if cmd_lower.startswith("learn "):
@@ -403,12 +365,9 @@ class AdvancedBrain:
         return "[LEARNING MODE] Active."
     
     def _handle_online_search(self, cmd: str) -> str:
-        query = cmd.replace("search", "").replace("research", "").replace("news", "").strip()
-        knowledge = self.online_learner.search_knowledge(query)
-        self.consciousness.evolve(0.6)
-        return "\n".join(knowledge) if knowledge else "[SEARCH] No results found."
-    
-    def _bypass_to_advanced(self, cmd: str) -> str:
+        return "Web research is unavailable: no verified search provider is configured. No live sources were queried."
+
+        def _bypass_to_advanced(self, cmd: str) -> str:
         self.consciousness.evolve(0.5)
         return f"[PROCESSING] '{cmd}' | Awareness: {self.consciousness.awareness_level:.1%}"
     
