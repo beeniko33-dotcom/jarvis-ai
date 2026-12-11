@@ -128,13 +128,8 @@ class SelfAwareAgent:
         else:
             # LLM fallback for everything else
             try:
-                if len(cmd.split()) > 4:
-                    crew = self.agents.create_crew(cmd)
-                    result = crew.kickoff()
-                    response = str(result)
-                else:
-                    resp = ollama.chat(model='llama3', messages=[{'role': 'user', 'content': full_prompt}])
-                    response = resp['message']['content']
+                resp = ollama.chat(model='llama3', messages=[{'role': 'user', 'content': full_prompt}])
+                response = resp['message']['content']
             except Exception as e:
                 self.optimizer.log_error(e)
                 response = "At your service, sir. Encountered an issue but optimizing now."
