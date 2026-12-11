@@ -55,6 +55,9 @@ app = FastAPI(
     title="JARVIS Personal AI API",
     version="0.2.0",
     description="Approval-first personal assistant API. Unconfigured integrations remain disabled.",
+    docs_url=None if _is_production() else "/docs",
+    redoc_url=None if _is_production() else "/redoc",
+    openapi_url=None if _is_production() else "/openapi.json",
 )
 
 app.add_middleware(
@@ -67,6 +70,28 @@ app.add_middleware(
 
 if WEB_DIR.is_dir():
     app.mount("/static", StaticFiles(directory=str(WEB_DIR)), name="static")
+
+
+@app.middleware("http")
+async def add_security_headers(request, call_next):
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "no-referrer")
+    response.headers.setdefault("Permissions-Policy", "microphone=()")
+    if request.url.path in {"/command", "/diagnostic", "/brain-stats", "/healthz"}:
+        response.headers["Cache-Control"] = "no-store"
+    if request.url.path == "/":
+        response.headers["Content-Security-Policy"] = (
+            "default-src 'self'; "
+            "script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; "
+            "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+            "font-src 'self' data: https://fonts.gstatic.com; "
+            "img-src 'self' data: https:; "
+            "connect-src 'self' ws: wss:; "
+            "object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
+        )
+    return response
 
 
 class CommandRequest(BaseModel):
