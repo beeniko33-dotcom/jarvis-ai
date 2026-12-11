@@ -57,6 +57,14 @@ Production private endpoints fail closed if the token is missing. The browser HU
 
 **Important:** the current API uses one shared bearer token and is single-user. It does not yet provide account identity, tenant isolation, per-user memory separation, refresh tokens, or role-based access. Do not expose it as a multi-user SaaS until those controls are implemented and independently tested.
 
+## Creative Studio and virtual presence
+
+The approval-first Creative Studio is available at `/static/virtual-presence.html` when the API is running. It includes separate JARVIS and Niko avatar profiles, editable avatar proposals with owner approval, a procedural 3D preview, a WebXR entry point on supported HTTPS browsers/headsets, video-brief queuing, and shared-world manifests.
+
+Video generation itself is not enabled until a real provider adapter is installed and configured. Avatar models are currently procedural primitives; detailed GLB/glTF loading, skeletal animation, lip-sync, spatial voice, and headset compatibility acceptance remain future work. See [docs/CREATIVE_STUDIO_AND_VR.md](docs/CREATIVE_STUDIO_AND_VR.md).
+
+Set `JARVIS_CREATIVE_DB` to a persistent volume path. Creative endpoints require the same bearer token as the private API. The current API remains single-user; do not expose these records as multi-tenant data.
+
 ## Docker
 
 ```bash
