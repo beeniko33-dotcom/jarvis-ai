@@ -183,7 +183,9 @@
                 diagnostics.textContent = 'CPU: ' + pct(d.cpu_percent) +
                     ' | RAM: ' + pct(d.memory_percent) +
                     ' | Disk: ' + pct(d.disk_percent) +
-                    ' | Runtime: ' + data.components.runtime;
+                    ' | Runtime: ' + data.components.runtime +
+                    ' | Conversation: ' + (data.components.conversation_memory || 'unknown') +
+                    ' | Vector memory: ' + (data.components.memory || 'unknown');
                 status.textContent = 'JARVIS ' + data.status.toUpperCase() +
                     ' • WebSocket: ' + (status.textContent.includes('Connected') ? 'Connected' : 'Connecting');
             } catch (_) {
