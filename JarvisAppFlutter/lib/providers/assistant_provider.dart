@@ -13,6 +13,19 @@ class AssistantNotifier extends StateNotifier<AssistantState> {
 
   final ApiService _apiService = ApiService();
 
+  Future<void> loadConversation() async {
+    try {
+      final messages = await _apiService.getConversation();
+      final history = messages.map((message) {
+        final role = message['role'] == 'user' ? 'You' : 'JARVIS';
+        return '$role: ${message['content'] ?? ''}';
+      }).toList(growable: false);
+      state = state.copyWith(history: history);
+    } catch (_) {
+      // History is optional; a token or backend can be configured later.
+    }
+  }
+
   Future<void> sendCommand(String command) async {
     final normalized = command.trim();
     if (normalized.isEmpty || state.isLoading) return;
