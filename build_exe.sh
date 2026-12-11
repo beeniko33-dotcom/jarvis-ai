@@ -6,7 +6,8 @@ set -e
 
 echo "Building JARVIS Windows EXE..."
 
-cd "$(dirname "$0")"
+ROOT_DIR="$(cd "$(dirname "$0")" && pwd)"
+cd "$ROOT_DIR"
 
 echo "1. Installing dependencies..."
 pip install -r requirements.txt
@@ -19,4 +20,4 @@ echo "3. Locating output files..."
 ls -la dist/
 
 echo "✅ EXE build complete!"
-echo "Run with: dist/JARVIS_AI.exe"
+echo "Run with: dist/JARVIS_AI/JARVIS_AI.exe"
