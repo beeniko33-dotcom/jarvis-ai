@@ -166,6 +166,10 @@ class NikoAiService {
       await _storage.delete(key: _tenantKey);
       throw Exception('Your Niko account has no active workspace membership in this QA environment.');
     }
+    if (_tenantId.isNotEmpty && _tenantId != id) {
+      _conversationId = '';
+      await _storage.delete(key: _conversationKey);
+    }
     _tenantId = id;
     await _storage.write(key: _tenantKey, value: id);
   }
