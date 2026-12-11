@@ -195,7 +195,8 @@ def brain_stats(_: None = Depends(_require_auth)):
 @app.websocket("/ws")
 async def websocket_endpoint(websocket: WebSocket):
     configured = _api_token()
-    supplied = websocket.query_params.get("token", "")
+    offered = [part.strip() for part in websocket.headers.get("sec-websocket-protocol", "").split(",")]
+    supplied = next((part[7:] for part in offered if part.startswith("bearer.")), "")
     if configured and (not supplied or not hmac.compare_digest(supplied, configured)):
         await websocket.close(code=4401, reason="Authentication required")
         return
@@ -203,7 +204,7 @@ async def websocket_endpoint(websocket: WebSocket):
         await websocket.close(code=1013, reason="API authentication is not configured")
         return
 
-    await websocket.accept()
+    await websocket.accept(subprotocol="jarvis" if "jarvis" in offered else None)
     try:
         while True:
             message = await websocket.receive_text()
