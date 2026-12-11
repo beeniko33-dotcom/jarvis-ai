@@ -127,7 +127,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   Future<void> _testConnection() async {
     try {
-      await ApiService.setBaseUrl(_baseUrlController.text);
+      ApiService.setBaseUrl(_baseUrlController.text);
       final result = await ApiService().checkConnection();
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(result)));
       if (mounted) unawaited(ref.read(assistantProvider.notifier).loadConversation());
