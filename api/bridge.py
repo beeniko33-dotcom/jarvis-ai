@@ -21,17 +21,17 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
+from starlette.concurrency import run_in_threadpool
+
+ROOT = Path(__file__).resolve().parent.parent
+WEB_DIR = ROOT / "web"
+TOKEN_ENV = "JARVIS_API_TOKEN"
 
 try:
     from dotenv import load_dotenv
     load_dotenv(ROOT / ".env")
 except ImportError:
     pass
-from starlette.concurrency import run_in_threadpool
-
-ROOT = Path(__file__).resolve().parent.parent
-WEB_DIR = ROOT / "web"
-TOKEN_ENV = "JARVIS_API_TOKEN"
 bearer = HTTPBearer(auto_error=False)
 
 
