@@ -47,28 +47,11 @@ class JarvisAgents:
         )
 
     def create_crew(self, task_description):
-        if not CREWAI_AVAILABLE:
-            class SimpleCrew:
-                def __init__(self, description):
-                    self.description = description
-
-                def kickoff(self):
-                    return "Multi-agent research is unavailable: CrewAI is not installed. No web search or external task was performed."
-
-            return SimpleCrew(task_description)
-
-        researcher = self.researcher()
-        critic = self.critic()
-        planner = self.planner()
-
-        task1 = Task(description=f"Plan: {task_description}", agent=planner, expected_output="Step-by-step plan")
-        task2 = Task(description=f"Research and execute: {task_description}", agent=researcher, expected_output="Detailed response")
-        task3 = Task(description="Critique and optimize the response", agent=critic, expected_output="Improved final output")
-
-        crew = Crew(
-            agents=[planner, researcher, critic],
-            tasks=[task1, task2, task3],
-            process=Process.sequential,
-            verbose=True
-        )
-        return crew
+        """Return a truthful unavailable result until real tools are configured."""
+        class UnavailableCrew:
+            def kickoff(self):
+                return (
+                    "Multi-agent execution is not configured with verified external tools. "
+                    "No web search, external action, or specialist task was performed."
+                )
+        return UnavailableCrew()
