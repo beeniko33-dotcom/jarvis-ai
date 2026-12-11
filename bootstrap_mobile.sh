@@ -158,7 +158,7 @@ network_config.write_text(
 plist_path = project / "ios/Runner/Info.plist"
 with plist_path.open("rb") as source:
     info = plistlib.load(source)
-info["CFBundleDisplayName"] = "JARVIS AI"
+info["CFBundleDisplayName"] = "Niko AI + JARVIS"
 info["NSMicrophoneUsageDescription"] = (
     "JARVIS uses the microphone only when you activate voice input."
 )
