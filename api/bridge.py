@@ -81,9 +81,9 @@ async def add_security_headers(request, call_next):
     response.headers.setdefault("X-Frame-Options", "DENY")
     response.headers.setdefault("Referrer-Policy", "no-referrer")
     response.headers.setdefault("Permissions-Policy", "microphone=()")
-    if request.url.path in {"/command", "/diagnostic", "/brain-stats", "/conversation", "/healthz"}:
+    if request.url.path in {"/command", "/diagnostic", "/brain-stats", "/conversation", "/healthz"} or request.url.path.startswith("/creative/"):
         response.headers["Cache-Control"] = "no-store"
-    if request.url.path == "/":
+    if request.url.path in {"/", "/static/virtual-presence.html"}:
         response.headers["Content-Security-Policy"] = (
             "default-src 'self'; "
             "script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; "
