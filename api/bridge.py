@@ -1,157 +1,229 @@
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+"""JARVIS API bridge.
+
+Security defaults:
+- Local development may run without a token, but should bind to localhost.
+- Production refuses private API access unless JARVIS_API_TOKEN is configured.
+- WebSocket messages are private to their connection; there is no cross-user broadcast.
+- Finance, device-control, and security-tool actions fail closed until real connectors exist.
+"""
+from __future__ import annotations
+
+import hmac
+import importlib
+import os
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Optional
+
+from fastapi import Depends, FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
-from pydantic import BaseModel
-from datetime import datetime
+from pydantic import BaseModel, Field
+from starlette.concurrency import run_in_threadpool
 
-app = FastAPI()
+ROOT = Path(__file__).resolve().parent.parent
+WEB_DIR = ROOT / "web"
+TOKEN_ENV = "JARVIS_API_TOKEN"
+bearer = HTTPBearer(auto_error=False)
+
+
+def _is_production() -> bool:
+    return os.getenv("JARVIS_ENV", "development").strip().lower() == "production"
+
+
+def _api_token() -> str:
+    return os.getenv(TOKEN_ENV, "").strip()
+
+
+def _allowed_origins() -> list[str]:
+    raw = os.getenv(
+        "JARVIS_ALLOWED_ORIGINS",
+        "http://localhost:8000,http://127.0.0.1:8000",
+    )
+    return [origin.strip() for origin in raw.split(",") if origin.strip()]
+
+
+app = FastAPI(
+    title="JARVIS Personal AI API",
+    version="0.2.0",
+    description="Approval-first personal assistant API. Unconfigured integrations remain disabled.",
+)
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=_allowed_origins(),
+    allow_credentials=False,
+    allow_methods=["GET", "POST"],
+    allow_headers=["Authorization", "Content-Type"],
 )
 
-try:
-    app.mount("/static", StaticFiles(directory="web"), name="static")
-except Exception:
-    pass
+if WEB_DIR.is_dir():
+    app.mount("/static", StaticFiles(directory=str(WEB_DIR)), name="static")
+
 
 class CommandRequest(BaseModel):
-    command: str
+    command: str = Field(min_length=1, max_length=4000)
 
-class ConnectionManager:
-    def __init__(self):
-        self.active_connections: list[WebSocket] = []
 
-    async def connect(self, websocket: WebSocket):
-        await websocket.accept()
-        self.active_connections.append(websocket)
+class MinimalFallbackAgent:
+    """Honest, non-executing fallback used when the full runtime is unavailable."""
 
-    def disconnect(self, websocket: WebSocket):
-        self.active_connections.remove(websocket)
+    def process_command(self, command: str) -> str:
+        lowered = command.lower()
+        if any(term in lowered for term in ("forex", "trade", "trading", "eurusd", "gbpusd", "usdjpy")):
+            return "Forex intelligence is unavailable: no verified live market-data provider is configured. No signal or trade was generated."
+        if any(term in lowered for term in ("device", "control", "execute", "lights", "thermostat", "lock", "tv")):
+            return "Device automation is not connected. No device action was taken."
+        if "time" in lowered or "clock" in lowered:
+            return f"The current time is {datetime.now().astimezone().strftime('%I:%M %p %Z')}."
+        if "date" in lowered:
+            return f"Today is {datetime.now().astimezone().strftime('%A, %B %d, %Y')}."
+        if any(term in lowered for term in ("diagnostic", "status", "cpu", "ram")):
+            return "The API is responding, but the full JARVIS runtime is not loaded. See /diagnostic for verified component status."
+        if any(term in lowered for term in ("nmap", "msf", "exploit", "nikto", "hacking", "whois")):
+            return "Security-tool execution is disabled in the API bridge. No command was executed."
+        return f"JARVIS received your message, but its full intelligence runtime is unavailable: {command[:300]}"
 
-    async def send_to_all(self, message: str):
-        for connection in self.active_connections:
-            await connection.send_text(message)
-
-manager = ConnectionManager()
 
 jarvis_agent = None
+_agent_error: Optional[str] = None
+
 
 def _ensure_agent():
-    global jarvis_agent
+    global jarvis_agent, _agent_error
     if jarvis_agent is not None:
-        return
+        return jarvis_agent
     try:
-        from core.service import SelfAwareAgent
-        jarvis_agent = SelfAwareAgent()
-    except Exception:
-        jarvis_agent = _MinimalFallbackAgent()
+        service = importlib.import_module("core.service")
+        jarvis_agent = service.SelfAwareAgent()
+        _agent_error = None
+    except Exception as exc:
+        jarvis_agent = MinimalFallbackAgent()
+        _agent_error = type(exc).__name__
+    return jarvis_agent
 
-class _MinimalFallbackAgent:
-    def process_command(self, cmd: str):
-        cmd_lower = cmd.lower()
-        if "forex" in cmd_lower or "trade" in cmd_lower or "trading" in cmd_lower or "eurusd" in cmd_lower or "gbpusd" in cmd_lower:
-            return ("Forex passion activated! "
-                    "My trading style: aggressive. Risk/Reward target: 1:1. "
-                    "EUR/USD watching support/resistance. Volume suggests momentum.")
-        if "device" in cmd_lower or "control" in cmd_lower or "execute" in cmd_lower:
-            return "Device command received. Specify target: lights, thermostat, TV, or lock."
-        if "time" in cmd_lower or "clock" in cmd_lower:
-            t = datetime.now().strftime("%I:%M %p")
-            return f"The current time is {t}."
-        elif "date" in cmd_lower:
-            d = datetime.now().strftime("%A, %B %d, %Y")
-            return f"Today is {d}."
-        elif (
-            "diagnostics" in cmd_lower
-            or "status" in cmd_lower
-            or "cpu" in cmd_lower
-            or "ram" in cmd_lower
-            or "full diagnostic" in cmd_lower
-        ):
-            try:
-                import psutil
-                cpu = psutil.cpu_percent()
-                mem = psutil.virtual_memory().percent
-                return f"System diagnostics: CPU {cpu}%, Memory {mem}%."
-            except Exception:
-                return "System status: Operational (monitoring unavailable)."
-        elif "joke" in cmd_lower:
-            return "Why did the AI go to therapy? Too many unresolved issues! Haha."
-        elif "weather" in cmd_lower:
-            return "Weather integration pending. Clear skies with 100% chance of assistance."
-        else:
-            return f"JARVIS received: {cmd}"
+
+def _require_auth(credentials: Optional[HTTPAuthorizationCredentials] = Depends(bearer)) -> None:
+    configured = _api_token()
+    if not configured:
+        if _is_production():
+            raise HTTPException(status_code=503, detail="API authentication is not configured.")
+        return
+    supplied = credentials.credentials if credentials else ""
+    if not supplied or not hmac.compare_digest(supplied, configured):
+        raise HTTPException(status_code=401, detail="A valid bearer token is required.")
+
+
+def _safe_runtime_status() -> dict:
+    agent = _ensure_agent()
+    runtime_loaded = not isinstance(agent, MinimalFallbackAgent)
+    return {
+        "runtime": "loaded" if runtime_loaded else "fallback",
+        "runtime_error": _agent_error,
+        "authentication_configured": bool(_api_token()),
+        "environment": "production" if _is_production() else "development",
+        "finance": "disabled_until_verified_market_data",
+        "device_automation": "disabled_until_connector_and_approval_engine",
+        "security_tool_execution": "disabled",
+        "websocket_scope": "connection_private",
+    }
+
+
+@app.get("/healthz")
+def healthz():
+    """Public liveness only; deliberately exposes no machine or user data."""
+    return {"status": "ok", "service": "jarvis-api"}
+
+
+@app.post("/command")
+async def receive_command(payload: CommandRequest, _: None = Depends(_require_auth)):
+    command = payload.command.strip()
+    lowered = command.lower()
+    if not command:
+        raise HTTPException(status_code=422, detail="Command cannot be empty.")
+
+    # Never represent unimplemented integrations as live capabilities.
+    if any(term in lowered for term in ("forex", "trade", "trading", "eurusd", "gbpusd", "usdjpy")):
+        return {"response": "Forex intelligence is disabled until a verified market-data provider and tested paper-trading boundary are configured. No signal or trade was generated."}
+    if any(term in lowered for term in ("device", "control", "execute", "lights", "thermostat", "lock", "tv")):
+        return {"response": "Device automation is disabled until an authenticated device connector and explicit approval workflow are configured. No action was taken."}
+    if any(term in lowered for term in ("nmap", "msf", "exploit", "nikto", "hacking", "whois")):
+        return {"response": "Security-tool execution is disabled in the API bridge. No command was executed."}
+
+    agent = _ensure_agent()
+    try:
+        response = await run_in_threadpool(agent.process_command, command)
+        return {"response": str(response)}
+    except Exception:
+        # Do not leak provider credentials, filesystem paths, or tracebacks to clients.
+        return {"response": "JARVIS encountered an internal processing error. No external action was taken."}
+
+
+@app.get("/diagnostic")
+def system_diagnostic(_: None = Depends(_require_auth)):
+    status = _safe_runtime_status()
+    metrics = {"cpu_percent": None, "memory_percent": None, "disk_percent": None}
+    try:
+        psutil = importlib.import_module("psutil")
+        metrics["cpu_percent"] = psutil.cpu_percent(interval=0.1)
+        metrics["memory_percent"] = psutil.virtual_memory().percent
+        metrics["disk_percent"] = psutil.disk_usage(str(ROOT)).percent
+    except Exception:
+        status["system_metrics"] = "unavailable"
+    else:
+        status["system_metrics"] = "available"
+    return {
+        "status": "online" if status["runtime"] == "loaded" else "degraded",
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "diagnostics": metrics,
+        "components": status,
+    }
+
+
+@app.get("/brain-stats")
+def brain_stats(_: None = Depends(_require_auth)):
+    try:
+        brain_module = importlib.import_module("core.brain")
+        brain = brain_module.AdvancedBrain()
+        return {"status": "available", "stats": brain.get_stats()}
+    except Exception as exc:
+        return {"status": "unavailable", "reason": type(exc).__name__}
+
 
 @app.websocket("/ws")
 async def websocket_endpoint(websocket: WebSocket):
-    await manager.connect(websocket)
+    configured = _api_token()
+    supplied = websocket.query_params.get("token", "")
+    if configured and (not supplied or not hmac.compare_digest(supplied, configured)):
+        await websocket.close(code=4401, reason="Authentication required")
+        return
+    if _is_production() and not configured:
+        await websocket.close(code=1013, reason="API authentication is not configured")
+        return
+
+    await websocket.accept()
     try:
         while True:
-            data = await websocket.receive_text()
-            await manager.send_to_all(f"JARVIS HUD: {data}")
+            message = await websocket.receive_text()
+            # Private acknowledgement only; never broadcast one user's message to others.
+            await websocket.send_text(f"JARVIS HUD acknowledged ({len(message)} characters).")
     except WebSocketDisconnect:
-        manager.disconnect(websocket)
+        return
 
-@app.post("/command")
-async def receive_command(payload: CommandRequest):
-    _ensure_agent()
-    response = jarvis_agent.process_command(payload.command)
-    return {"response": response}
 
 @app.get("/")
 def root():
-    return FileResponse("web/index.html", media_type="text/html")
+    index = WEB_DIR / "index.html"
+    if not index.is_file():
+        raise HTTPException(status_code=404, detail="JARVIS web interface is not installed.")
+    return FileResponse(str(index), media_type="text/html")
 
-@app.get("/diagnostic")
-def system_diagnostic():
-    try:
-        import psutil
-        cpu = psutil.cpu_percent()
-        mem = psutil.virtual_memory().percent
-        disk = psutil.disk_usage('/').percent
-    except:
-        cpu, mem, disk = 0, 0, 0
-
-    return {
-        "status": "online",
-        "timestamp": datetime.now().isoformat(),
-        "diagnostics": {
-            "cpu_percent": cpu,
-            "memory_percent": mem,
-            "disk_percent": disk,
-            "agents_loaded": True,
-            "vector_memory": "active",
-            "optimizer_status": "optimal"
-        },
-        "features": {
-            "voice_recognition": "available",
-            "text_to_speech": "available",
-            "multi_agent_ai": "fallback_mode",
-            "vector_memory": "chromadb_ready",
-            "websocket": "active",
-            "forex_trading": "enabled",
-            "device_control": "enabled"
-        }
-    }
-
-@app.get("/brain-stats")
-def brain_stats():
-    try:
-        from core.brain import AdvancedBrain
-        brain = AdvancedBrain()
-        return brain.get_stats()
-    except Exception:
-        return {"status": "brain_module_unavailable"}
 
 @app.get("/test")
 def test_page():
-    try:
-        return FileResponse("web/local_test.html", media_type="text/html")
-    except Exception:
-        return {"status": "test page not available"}
+    test_file = WEB_DIR / "local_test.html"
+    if not test_file.is_file():
+        raise HTTPException(status_code=404, detail="Test page is not installed.")
+    return FileResponse(str(test_file), media_type="text/html")
