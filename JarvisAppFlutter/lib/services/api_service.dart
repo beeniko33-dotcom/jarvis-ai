@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+
 import 'package:http/http.dart' as http;
 
 class ApiService {
@@ -11,6 +13,12 @@ class ApiService {
   static const String _defaultUrl = String.fromEnvironment('JARVIS_API_URL', defaultValue: 'https://jarvis-mobile-api.beeniko33.workers.dev');
   static String _baseUrl = _defaultUrl;
   static String _bearerToken = '';
+  static const FlutterSecureStorage _secureStorage = FlutterSecureStorage();
+  static const String _tokenStorageKey = 'jarvis_api_bearer_token';
+
+  static Future<void> restoreBearerToken() async {
+    _bearerToken = await _secureStorage.read(key: _tokenStorageKey) ?? '';
+  }
 
   static String get baseUrl => _baseUrl;
 
@@ -49,6 +57,11 @@ class ApiService {
   /// Kept in memory only; the app does not persist shared API credentials.
   static void setBearerToken(String token) {
     _bearerToken = token.trim();
+    if (_bearerToken.isEmpty) {
+      unawaited(_secureStorage.delete(key: _tokenStorageKey));
+    } else {
+      unawaited(_secureStorage.write(key: _tokenStorageKey, value: _bearerToken));
+    }
   }
 
   Map<String, String> get _headers {
