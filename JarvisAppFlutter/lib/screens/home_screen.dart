@@ -27,6 +27,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   bool _isListening = false;
   bool _speechInitialized = false;
   bool _speechAvailable = false;
+  bool _hasSavedToken = false;
 
   @override
   void initState() {
@@ -39,7 +40,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     try {
       await ApiService.restoreBearerToken();
       if (!mounted) return;
-      _tokenController.text = ApiService.hasBearerToken ? '••••••••••••••••' : '';
+      setState(() => _hasSavedToken = ApiService.hasBearerToken);
       await ref.read(assistantProvider.notifier).loadConversation();
     } catch (_) {
       // A missing secure-storage entry is normal on first launch.
@@ -270,6 +271,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             style: const TextStyle(color: Colors.white),
                             decoration: const InputDecoration(
                               labelText: 'API bearer token (required)',
+                              hintText: _hasSavedToken ? 'A token is saved securely on this device' : 'Paste the token from secure pairing',
                               labelStyle: TextStyle(color: Colors.white70),
                             ),
                             onChanged: ApiService.setBearerToken,
