@@ -23,6 +23,8 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
+from api.creative_studio import router as creative_router
+
 ROOT = Path(__file__).resolve().parent.parent
 WEB_DIR = ROOT / "web"
 TOKEN_ENV = "JARVIS_API_TOKEN"
@@ -267,3 +269,7 @@ def test_page():
     if not test_file.is_file():
         raise HTTPException(status_code=404, detail="Test page is not installed.")
     return FileResponse(str(test_file), media_type="text/html")
+
+
+# Creative endpoints inherit the same bearer-token protection as other private APIs.
+app.include_router(creative_router, dependencies=[Depends(_require_auth)])
