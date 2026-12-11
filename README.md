@@ -52,7 +52,7 @@ Set these values through the hosting platform's secret/environment configuration
 - `JARVIS_API_TOKEN=<64-character-hex-token>`
 - `JARVIS_ALLOWED_ORIGINS=https://your-exact-frontend-origin`
 
-Production private endpoints fail closed if the token is missing. The browser HUD accepts the token in its password field for the current session; it is not persisted to browser storage. WebSocket authentication uses a subprotocol header, not a URL query parameter.
+Production private endpoints fail closed if the token is missing. The browser HUD and Flutter client accept the token for the current session; neither persists it to browser storage. WebSocket authentication uses a subprotocol header, not a URL query parameter.
 
 **Important:** the current API uses one shared bearer token and is single-user. It does not yet provide account identity, tenant isolation, per-user memory separation, refresh tokens, or role-based access. Do not expose it as a multi-user SaaS until those controls are implemented and independently tested.
 
@@ -82,7 +82,8 @@ python -m compileall -q api core optimizer.py main.py
 
 - Browser HUD: served by the FastAPI application.
 - Electron: `cd web && npm install && npm start`; start the API first. Set `JARVIS_WEB_URL` if the API is not at the local default.
-- Android: `cd JarvisAppFlutter && flutter pub get && flutter build apk --release --split-per-abi`.
+- Android: run `bash bootstrap_mobile.sh`, then `cd JarvisAppFlutter && flutter pub get && flutter build apk --release --split-per-abi`.
+- iOS: run `bash bootstrap_mobile.sh`, then build on macOS with Xcode and Apple signing. CI produces an unsigned iOS app artifact.
 - iOS local release builds require macOS/Xcode and Apple signing. CI compiles an unsigned iOS app artifact only.
 
 ## Security and release gates
