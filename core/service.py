@@ -22,12 +22,6 @@ try:
 except ImportError:
     PSUTIL_AVAILABLE = False
 
-try:
-    from hacking_brain import HackingBrain
-    HACKING_AVAILABLE = True
-except:
-    HACKING_AVAILABLE = False
-
 from core.agent import JarvisAgents
 from core.memory import VectorMemory
 from core.brain import AdvancedBrain
@@ -40,7 +34,6 @@ class SelfAwareAgent:
         self.agents = JarvisAgents()
         self.optimizer = Optimizer()
         self.brain = AdvancedBrain()
-        self.hacking = HackingBrain() if HACKING_AVAILABLE else None
 
     def speak(self, text):
         print("JARVIS:", text)
@@ -97,7 +90,7 @@ class SelfAwareAgent:
                 mem = psutil.virtual_memory().percent
                 disk = psutil.disk_usage('/').percent
                 net = psutil.net_io_counters()
-                response = f"Full System Diagnostic:\nCPU: {cpu}%\nMemory: {mem}%\nDisk: {disk}%\nBytes Sent: {net.bytes_sent}\nBytes Recv: {net.bytes_recv}\nAll subsystems operational."
+                response = f"Full System Diagnostic:\nCPU: {cpu}%\nMemory: {mem}%\nDisk: {disk}%\nBytes Sent: {net.bytes_sent}\nBytes Recv: {net.bytes_recv}\nOnly operating-system metrics were collected; external integrations were not tested."
             else:
                 response = "Full diagnostic: System online. Monitoring unavailable."
         else:
