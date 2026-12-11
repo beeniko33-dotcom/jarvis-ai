@@ -48,7 +48,8 @@ class VectorMemory:
             zip(ids, metadatas),
             key=lambda item: (item[1] or {}).get("timestamp", ""),
         )
-        excess = count - self.max_entries
+        prune_target = max(1, self.max_entries - min(100, self.max_entries // 10))
+        excess = count - prune_target
         stale_ids = [item[0] for item in ordered[:excess]]
         if stale_ids:
             self.collection.delete(ids=stale_ids)
