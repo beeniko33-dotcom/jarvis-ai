@@ -346,6 +346,14 @@ async def receive_niko_avatar_proposal(request: Request):
     secret = os.getenv("JARVIS_NIKO_BRIDGE_SECRET", "").strip()
     if len(secret) < 32:
         raise HTTPException(status_code=503, detail="Niko creative bridge is not configured.")
+    if request.headers.get("content-type", "").split(";", 1)[0].strip().lower() != "application/json":
+        raise HTTPException(status_code=415, detail="Bridge requests must be JSON.")
+    try:
+        content_length = int(request.headers.get("content-length", "0"))
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid content length.")
+    if content_length > 8192:
+        raise HTTPException(status_code=413, detail="Bridge event is too large.")
     timestamp = request.headers.get("x-jarvis-timestamp", "")
     nonce = request.headers.get("x-jarvis-nonce", "")
     signature = request.headers.get("x-jarvis-signature", "")
@@ -357,6 +365,8 @@ async def receive_niko_avatar_proposal(request: Request):
     if abs(time.time() - sent_at) > 300:
         raise HTTPException(status_code=401, detail="Bridge request has expired.")
     raw = await request.body()
+    if len(raw) > 8192:
+        raise HTTPException(status_code=413, detail="Bridge event is too large.")
     signed = timestamp.encode() + b"." + nonce.encode() + b"." + raw
     expected = hmac.new(secret.encode(), signed, hashlib.sha256).hexdigest()
     if not hmac.compare_digest(signature, expected):
