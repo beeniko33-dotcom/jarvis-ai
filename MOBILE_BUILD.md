@@ -1,52 +1,78 @@
-# JARVIS AI - Mobile Build Instructions
+# JARVIS AI — Mobile Build Guide
 
-## Prerequisites
-- Flutter SDK installed (https://docs.flutter.dev/get-started/install)
-- For Android: Android SDK with ADB
-- For iOS: Xcode on macOS
-- For backend: Python 3.11+, ollama
+## Requirements
 
-## Quick Setup
+- Flutter stable and Dart 3.3 or newer.
+- Android builds: Android SDK and Android Studio/ADB.
+- iOS builds: macOS, Xcode, and Apple signing for device/App Store release.
+- Backend: Python 3.11+, the JARVIS API dependencies, and optional local Ollama.
 
-### Backend (Python)
+## 1. Start the API
+
+From the repository root:
+
 ```bash
-pip install -r requirements.txt
-ollama pull llama3
-python -m api.bridge  # Runs FastAPI backend on port 8000
+python -m pip install -r requirements-api.txt
+cp .env.example .env
+uvicorn api.bridge:app --host 0.0.0.0 --port 8000
 ```
 
-### Mobile App (Flutter)
+For local development, keep the API on a trusted network. For production, use HTTPS, set `JARVIS_ENV=production`, and configure `JARVIS_API_TOKEN` through a secret manager.
 
-#### Android
+## 2. Generate native project scaffolding
+
+The checked-in Android/iOS folders were incomplete. Generate current platform wrappers using your installed Flutter SDK:
+
+```bash
+bash bootstrap_mobile.sh
+```
+
+This replaces only the incomplete generated `android/` and `ios/` directories. It does not modify Dart source. It also configures microphone/speech disclosures and permits cleartext HTTP only for local emulator/loopback hosts; production endpoints must use HTTPS.
+
+## 3. Build Android
+
 ```bash
 cd JarvisAppFlutter
 flutter pub get
 flutter build apk --release --split-per-abi
 ```
-Install: `adb install build/app/outputs/flutter-apk/app-arm64-v8a-release.apk`
 
-#### iOS (macOS only)
+Install the ARM64 APK with:
+
+```bash
+adb install build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+```
+
+## 4. Build iOS (macOS only)
+
 ```bash
 cd JarvisAppFlutter
 flutter pub get
+flutter build ios --release --no-codesign
+```
+
+For a signed IPA, configure an Apple development team and signing profile in Xcode, then run:
+
+```bash
 flutter build ipa --release
 ```
-Then deploy via Xcode or Transporter.
 
-## Backend URL Configuration
-- Android emulator: Uses `10.0.2.2:8000` (default)
-- For physical device: Change WiFi IP in `lib/services/api_service.dart`
-- For iOS simulator: Uses `127.0.0.1:8000`
+## API connection settings
 
-## Mobile Features
-- Voice input via speech_to_text
-- Text-to-speech via flutter_tts
-- Runtime permission handling
-- Animated particle orb UI
-- Multi-agent AI routing
+Open **Connection settings** inside the mobile app.
 
-## Permissions Required
-- Microphone (for voice commands)
-- Internet (for backend communication)
+- Android emulator default: `http://10.0.2.2:8000`.
+- iOS simulator: set `http://127.0.0.1:8000`.
+- Physical devices: use a reachable HTTPS API URL. The local Android cleartext allowlist is intentionally restricted to emulator/loopback addresses.
+- If the API runs in production mode, paste its bearer token into the app's token field. The token is kept in memory for the current app session and is not stored on disk.
 
-> Note: This environment lacks Flutter/Android SDKs. Run builds on your local machine with proper SDK installation.
+## Voice and privacy
+
+- Microphone and speech-recognition permission prompts occur only after the user taps **Voice Input**.
+- Speech recognition is limited to short command sessions; it is not always-on listening.
+- Text commands remain available if speech recognition or text-to-speech is unavailable.
+- No background audio service is configured.
+
+## Current limitations
+
+The mobile app connects to the shared single-user JARVIS API token. Per-user identity, tenant isolation, and secure multi-account token storage are not yet implemented. Finance, trading, device automation, and remote security actions remain disabled until their server-side connectors and approval tests exist.
