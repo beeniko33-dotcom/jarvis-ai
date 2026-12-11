@@ -48,3 +48,20 @@ jobs:
       - name: Analyze Flutter app
         working-directory: JarvisAppFlutter
         run: flutter analyze --no-fatal-infos
+
+  cloudflare-worker:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cloudflare/jarvis-mobile-api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: cloudflare/jarvis-mobile-api/package-lock.json
+      - name: Install Worker dependencies
+        run: npm install
+      - name: Type-check Cloudflare Worker
+        run: npm run typecheck
