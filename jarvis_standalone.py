@@ -27,7 +27,7 @@ def main():
     
     brain = AdvancedBrain()
     
-    print("\nVoice command enabled:", VOICE_AVAILABLE)
+    print("\nText-to-speech available:", TTS_AVAILABLE)
     print("Type 'exit' to quit\n")
     
     while True:
