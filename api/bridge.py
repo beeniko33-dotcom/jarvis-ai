@@ -23,7 +23,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
-from api.creative_studio import router as creative_router
+from api.creative_studio import bridge_router, router as creative_router
 
 ROOT = Path(__file__).resolve().parent.parent
 WEB_DIR = ROOT / "web"
@@ -81,7 +81,7 @@ async def add_security_headers(request, call_next):
     response.headers.setdefault("X-Frame-Options", "DENY")
     response.headers.setdefault("Referrer-Policy", "no-referrer")
     response.headers.setdefault("Permissions-Policy", "microphone=()")
-    if request.url.path in {"/command", "/diagnostic", "/brain-stats", "/conversation", "/healthz"} or request.url.path.startswith("/creative/"):
+    if request.url.path in {"/command", "/diagnostic", "/brain-stats", "/conversation", "/healthz"} or request.url.path.startswith("/creative/") or request.url.path.startswith("/bridge/"):
         response.headers["Cache-Control"] = "no-store"
     if request.url.path in {"/", "/static/virtual-presence.html"}:
         response.headers["Content-Security-Policy"] = (
@@ -273,3 +273,5 @@ def test_page():
 
 # Creative endpoints inherit the same bearer-token protection as other private APIs.
 app.include_router(creative_router, dependencies=[Depends(_require_auth)])
+# The bridge has its own HMAC authentication and replay protection, not the owner bearer token.
+app.include_router(bridge_router)
