@@ -247,6 +247,47 @@ def create_video_job(payload: VideoJobRequest):
     }
 
 
+@router.post("/creative/video-jobs/{job_id}/approve")
+def approve_video_job(job_id: str):
+    with _connect() as connection:
+        row = connection.execute(
+            "SELECT status FROM creative_video_jobs WHERE id=?", (job_id,)
+        ).fetchone()
+        if row is None:
+            raise HTTPException(status_code=404, detail="Video job not found.")
+        if row["status"] != "awaiting_owner_approval":
+            raise HTTPException(status_code=409, detail="Video job is no longer awaiting approval.")
+        connection.execute(
+            "UPDATE creative_video_jobs SET status='approved_waiting_provider', updated_at=? WHERE id=?",
+            (_now(), job_id),
+        )
+        connection.commit()
+    return {
+        "job_id": job_id,
+        "status": "approved_waiting_provider",
+        "execution": "not_submitted",
+        "message": "Owner approval recorded. A provider adapter is still required before rendering.",
+    }
+
+
+@router.post("/creative/video-jobs/{job_id}/cancel")
+def cancel_video_job(job_id: str):
+    with _connect() as connection:
+        row = connection.execute(
+            "SELECT status FROM creative_video_jobs WHERE id=?", (job_id,)
+        ).fetchone()
+        if row is None:
+            raise HTTPException(status_code=404, detail="Video job not found.")
+        if row["status"] not in {"awaiting_owner_approval", "approved_waiting_provider"}:
+            raise HTTPException(status_code=409, detail="Video job cannot be cancelled in its current state.")
+        connection.execute(
+            "UPDATE creative_video_jobs SET status='cancelled', updated_at=? WHERE id=?",
+            (_now(), job_id),
+        )
+        connection.commit()
+    return {"job_id": job_id, "status": "cancelled", "execution": "not_submitted"}
+
+
 @router.get("/creative/video-jobs")
 def list_video_jobs(limit: int = 20):
     bounded = max(1, min(limit, 100))
