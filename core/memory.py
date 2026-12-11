@@ -10,6 +10,10 @@ class VectorMemory:
     def __init__(self, persist_dir=None):
         persist_dir = persist_dir or os.getenv("JARVIS_CHROMA_PATH", "./chroma_db")
         self.client = chromadb.PersistentClient(path=persist_dir)
+        try:
+            self.max_entries = max(100, min(int(os.getenv("JARVIS_VECTOR_MEMORY_MAX_ENTRIES", "5000")), 100000))
+        except ValueError:
+            self.max_entries = 5000
         self.embedding_fn = embedding_functions.DefaultEmbeddingFunction()
         self.collection = self.client.get_or_create_collection(
             "jarvis_memory",
@@ -31,6 +35,23 @@ class VectorMemory:
             metadatas=[safe_metadata],
             ids=[str(uuid.uuid4())],
         )
+        self._prune_if_needed()
+
+    def _prune_if_needed(self):
+        count = self.collection.count()
+        if count <= self.max_entries:
+            return
+        records = self.collection.get(include=["metadatas"])
+        ids = records.get("ids", [])
+        metadatas = records.get("metadatas", []) or []
+        ordered = sorted(
+            zip(ids, metadatas),
+            key=lambda item: (item[1] or {}).get("timestamp", ""),
+        )
+        excess = count - self.max_entries
+        stale_ids = [item[0] for item in ordered[:excess]]
+        if stale_ids:
+            self.collection.delete(ids=stale_ids)
 
     def query(self, query_text: str, n_results=5):
         if not query_text.strip():
