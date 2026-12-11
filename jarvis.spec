@@ -12,7 +12,7 @@ a = Analysis(
         ('web', 'web'),
         ('core', 'core'),
     ],
-    hiddenimports=['core.agent', 'core.memory', 'core.brain', 'optimizer', 'psutil', 'speech_recognition', 'pyttsx3'],
+    hiddenimports=['core.brain', 'psutil', 'ollama', 'pyttsx3'],
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
