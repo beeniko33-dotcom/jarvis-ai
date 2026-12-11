@@ -2,7 +2,7 @@ name: JARVIS Python API CI
 
 on:
   push:
-    branches: [master, main]
+    branches: [master, main, feat/personal-ai-os-foundation]
   pull_request:
     branches: [master, main]
 
