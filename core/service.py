@@ -100,7 +100,7 @@ class SelfAwareAgent:
                     response = resp['message']['content']
                 except Exception as e:
                     self.optimizer.log_error(e)
-                    response = "At your service, sir. Encountered an issue but optimizing now."
+                    response = "The local language model is unavailable. Check that Ollama is running and the configured model is installed."
             else:
                 response = f"JARVIS received: {cmd}"
         
