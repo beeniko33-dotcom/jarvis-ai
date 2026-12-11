@@ -38,7 +38,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Future<void> _restoreCredentialsAndConversation() async {
     try {
       await ApiService.restoreBearerToken();
-      if (mounted) await ref.read(assistantProvider.notifier).loadConversation();
+      if (!mounted) return;
+      _tokenController.text = ApiService.hasBearerToken ? '••••••••••••••••' : '';
+      await ref.read(assistantProvider.notifier).loadConversation();
     } catch (_) {
       // A missing secure-storage entry is normal on first launch.
     }
