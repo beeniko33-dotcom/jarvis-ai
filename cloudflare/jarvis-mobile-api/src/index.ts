@@ -72,6 +72,48 @@ function safeModeReply(command: string): string | null {
   return null;
 }
 
+
+async function sha256Hex(value: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
+}
+
+async function pair(request: Request, env: Env, origin: string): Promise<Response> {
+  if (request.method === "GET") {
+    const html = `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>JARVIS secure pairing</title>
+<main style="font:16px system-ui;max-width:440px;margin:12vh auto;padding:24px;background:#111;color:#eee;border-radius:16px">
+<h2>JARVIS device pairing</h2><p>Enter the one-time pairing code supplied by the owner. It expires after 30 minutes and works once.</p>
+<form id="f"><input id="c" autocomplete="off" required style="box-sizing:border-box;width:100%;padding:14px"><button style="margin-top:14px;padding:12px">Pair device</button></form>
+<pre id="o" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre>
+<script>
+f.onsubmit=async e=>{e.preventDefault();o.textContent="Pairing…";try{
+const r=await fetch("/pair",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({code:c.value.trim()})});
+const d=await r.json();o.textContent=r.ok?"API URL: "+d.api_url+"\\n\\nBearer token (copy into JARVIS app Connection settings):\\n"+d.token:(d.detail||"Pairing failed");
+}catch(_){o.textContent="Connection error";}};
+</script></main>`;
+    return new Response(html, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff", "referrer-policy": "no-referrer" } });
+  }
+  if (request.method !== "POST") return json({ detail: "Method not allowed." }, 405, origin);
+  let payload: { code?: unknown };
+  try { payload = await request.json() as { code?: unknown }; }
+  catch { return json({ detail: "Invalid JSON." }, 400, origin); }
+  if (typeof payload.code !== "string" || payload.code.length < 32 || payload.code.length > 128) {
+    return json({ detail: "Invalid pairing code." }, 400, origin);
+  }
+  const hash = await sha256Hex(payload.code);
+  const consumed = await env.DB.prepare(
+    "UPDATE pairing_codes SET used = 1 WHERE code_hash = ? AND used = 0 AND expires_at > datetime('now')"
+  ).bind(hash).run();
+  if ((consumed.meta?.changes || 0) !== 1) {
+    return json({ detail: "Pairing code is invalid, expired or already used." }, 403, origin);
+  }
+  if (!env.JARVIS_API_TOKEN || env.JARVIS_API_TOKEN.length < 32) {
+    return json({ detail: "Device pairing is temporarily unavailable." }, 503, origin);
+  }
+  return json({ api_url: new URL(request.url).origin, token: env.JARVIS_API_TOKEN }, 200, origin);
+}
+
 async function command(request: Request, env: Env): Promise<Response> {
   if (!authorized(request, env)) return json({ detail: "A valid JARVIS API bearer token is required." }, 401);
   const length = Number(request.headers.get("content-length") || 0);
@@ -131,7 +173,7 @@ export default {
     const url = new URL(request.url);
     const origin = request.headers.get("Origin") || env.ALLOWED_ORIGIN || "*";
 
-    if (request.method === "GET" && url.pathname === "/healthz") {
+    if (url.pathname === "/pair") return pair(request, env, origin);\n\n    if (request.method === "GET" && url.pathname === "/healthz") {
       return json({ status: "ok", service: "jarvis-api", runtime: "cloudflare-workers" }, 200, origin);
     }
     if (request.method === "GET" && url.pathname === "/diagnostic") {
