@@ -5,6 +5,9 @@ import 'package:flutter_tts/flutter_tts.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 import '../providers/assistant_provider.dart';
 import '../services/api_service.dart';
+import 'browser_screen.dart';
+import 'content_studio_screen.dart';
+import 'optimizer_screen.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -186,7 +189,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             Text('PERSONAL AI', style: TextStyle(fontSize: 10, color: Colors.white54, letterSpacing: 1.6)),
           ]),
         ]),
-        actions: [IconButton(onPressed: _settings, icon: const Icon(Icons.tune), tooltip: 'Settings')],
+        actions: [
+          IconButton(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const BrowserScreen())), icon: const Icon(Icons.public), tooltip: 'Browser'),
+          IconButton(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ContentStudioScreen())), icon: const Icon(Icons.edit_note), tooltip: 'Content Studio'),
+          IconButton(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const OptimizerScreen())), icon: const Icon(Icons.speed), tooltip: 'Optimizer'),
+          IconButton(onPressed: _settings, icon: const Icon(Icons.tune), tooltip: 'Settings'),
+        ],
       ),
       body: SafeArea(child: Column(children: [
         Padding(
