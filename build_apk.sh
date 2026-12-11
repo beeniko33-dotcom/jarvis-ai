@@ -6,7 +6,8 @@ set -e
 
 echo "Building JARVIS Android APK..."
 
-cd "$(dirname "$0")/JarvisAppFlutter"
+ROOT_DIR="$(cd "$(dirname "$0")" && pwd)"
+cd "$ROOT_DIR/JarvisAppFlutter"
 
 echo "1. Getting dependencies..."
 flutter pub get
