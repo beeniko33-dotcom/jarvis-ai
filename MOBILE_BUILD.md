@@ -91,6 +91,7 @@ The home screen includes a **Niko AI workspace** entry. Sign in with the existin
 The Niko workspace connects to the authenticated `niko-api` Edge Function and provides:
 - Free-tier Niko chat with automatic research routing when the QA runtime returns sources.
 - An optional four-call specialist panel with a synthesis response.
+- Read-only task queue, owner-memory and connector-registry tabs, backed by the authenticated Niko API.
 - Live runtime diagnostics for free model availability, research, owner memory and connected tools.
 - Persistent server-side conversation context, with the current conversation ID stored securely on the device.
 
