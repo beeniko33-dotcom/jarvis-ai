@@ -132,7 +132,7 @@ class SelfAwareAgent:
         else:
             # LLM fallback for everything else
             try:
-                resp = ollama.chat(model='llama3', messages=[{'role': 'user', 'content': full_prompt}])
+                resp = ollama.chat(model=os.getenv('JARVIS_OLLAMA_MODEL', 'llama3'), messages=[{'role': 'user', 'content': full_prompt}])
                 response = resp['message']['content']
             except Exception as e:
                 self.optimizer.log_error(e)
