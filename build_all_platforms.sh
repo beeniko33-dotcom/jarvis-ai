@@ -2,7 +2,7 @@
 # JARVIS AI - Cross-Platform Build Script
 # Generates APK, iOS IPA, and Windows EXE
 
-set -e
+set -euo pipefail
 
 echo "========================================"
 echo "  JARVIS AI - Cross-Platform Build"
@@ -21,16 +21,17 @@ echo "Building all platforms..."
 # Android APK
 echo ""
 echo "📱 Building Android APK..."
-cd "$(dirname "$0")/JarvisAppFlutter"
+ROOT_DIR="$(cd "$(dirname "$0")" && pwd)"
+cd "$ROOT_DIR/JarvisAppFlutter"
 flutter pub get
-flutter build apk --release --split-per-abi 2>&1 | head -20
+flutter build apk --release --split-per-abi
 echo "✅ Android APK ready: build/app/outputs/flutter-apk/"
 
 # iOS IPA (requires macOS)
 if [[ "$OSTYPE" == "darwin"* ]]; then
     echo ""
     echo "🍎 Building iOS IPA..."
-    flutter build ipa --release 2>&1 | head -20
+    flutter build ipa --release
     echo "✅ iOS IPA ready: build/ios/ipa/"
 else
     echo "⏭️  iOS build skipped (requires macOS)"
