@@ -7,7 +7,7 @@ This repository is a personal-assistant prototype, not yet a production multi-te
 ## Security behavior
 
 - In development, the API can run without a bearer token. Bind it to localhost.
-- In production, set `JARVIS_ENV=production` and a strong `JARVIS_API_TOKEN`. Private endpoints fail closed if the token is absent.
+- In production, set `JARVIS_ENV=production` and a strong `JARVIS_API_TOKEN` (prefer 32 random bytes encoded as hexadecimal so it is safe in the WebSocket subprotocol). Private endpoints fail closed if the token is absent.
 - Set `JARVIS_ALLOWED_ORIGINS` to the exact browser origins that need access. Wildcard origins and credentialed CORS are not used.
 - WebSocket messages are acknowledged only to the originating connection; messages are never broadcast to other clients.
 - Do not expose the development server directly to the public internet.
