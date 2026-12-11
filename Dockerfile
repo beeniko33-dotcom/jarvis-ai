@@ -14,7 +14,8 @@ RUN python -m pip install --upgrade pip \
 COPY . .
 
 RUN addgroup --system jarvis && adduser --system --ingroup jarvis jarvis \
-    && chown -R jarvis:jarvis /app
+    && mkdir -p /data \
+    && chown -R jarvis:jarvis /app /data
 USER jarvis
 
 EXPOSE 8000
