@@ -1,7 +1,5 @@
 import os
 import time
-import threading
-import random
 from datetime import datetime
 import psutil
 import speech_recognition as sr
@@ -51,9 +49,13 @@ class SelfAwareAgent:
     def __init__(self):
         self.memory = Memory()
         self.performance_log = []
-        self.tts_engine = pyttsx3.init()
         self.optimizer = Optimizer()
         self.brain = AdvancedBrain()
+        self.tts_engine = None
+        try:
+            self.tts_engine = pyttsx3.init()
+        except Exception as exc:
+            self.optimizer.log_error(exc)
         self.vector_memory = None
         if VectorMemory is not None:
             try:
@@ -63,8 +65,12 @@ class SelfAwareAgent:
 
     def speak(self, text):
         print("JARVIS:", text)
-        self.tts_engine.say(text)
-        self.tts_engine.runAndWait()
+        if self.tts_engine is not None:
+            try:
+                self.tts_engine.say(text)
+                self.tts_engine.runAndWait()
+            except Exception as exc:
+                self.optimizer.log_error(exc)
 
     def listen(self, device_index=None):
         r = sr.Recognizer()
