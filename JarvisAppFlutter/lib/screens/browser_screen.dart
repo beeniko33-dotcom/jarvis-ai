@@ -99,6 +99,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('JARVIS Browser'), actions: [
+        IconButton(tooltip: 'Send page to JARVIS', onPressed: _sendPageToJarvis, icon: const Icon(Icons.auto_awesome)),
         IconButton(tooltip: 'Reload', onPressed: () => _web.reload(), icon: const Icon(Icons.refresh)),
       ]),
       body: Column(children: [
