@@ -1,16 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:permission_handler/permission_handler.dart';
+
 import 'screens/home_screen.dart';
 
-void main() async {
+void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  await _requestPermissions();
   runApp(const ProviderScope(child: JarvisApp()));
-}
-
-Future<void> _requestPermissions() async {
-  await [Permission.microphone, Permission.speech].request();
 }
 
 class JarvisApp extends StatelessWidget {
@@ -19,7 +14,7 @@ class JarvisApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'JARVIS Ultimate 2026',
+      title: 'JARVIS AI',
       theme: ThemeData(
         brightness: Brightness.dark,
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.cyanAccent),
