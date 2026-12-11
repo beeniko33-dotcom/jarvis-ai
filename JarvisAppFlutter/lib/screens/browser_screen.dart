@@ -2,13 +2,14 @@ import 'dart:convert';\n\nimport 'package:flutter/material.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 class BrowserScreen extends StatefulWidget {
-  const BrowserScreen({super.key});
+  final String? initialAddress;
+  const BrowserScreen({super.key, this.initialAddress});
   @override
   State<BrowserScreen> createState() => _BrowserScreenState();
 }
 
 class _BrowserScreenState extends State<BrowserScreen> {
-  final _address = TextEditingController(text: 'https://www.google.com');
+  final _address = TextEditingController();
   late final WebViewController _web;
   int _progress = 0;
   bool _canBack = false, _canForward = false;
@@ -17,6 +18,13 @@ class _BrowserScreenState extends State<BrowserScreen> {
   @override
   void initState() {
     super.initState();
+    final initial = widget.initialAddress?.trim().isNotEmpty == true
+        ? widget.initialAddress!.trim()
+        : 'https://www.google.com';
+    _address.text = initial;
+    final initialUri = initial.contains(RegExp(r'\\s'))
+        ? Uri.https('www.google.com', '/search', {'q': initial})
+        : Uri.tryParse(initial.startsWith('http://') || initial.startsWith('https://') ? initial : 'https://$initial') ?? Uri.parse('https://www.google.com');
     _web = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setNavigationDelegate(NavigationDelegate(
@@ -41,7 +49,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
           return NavigationDecision.navigate;
         },
       ))
-      ..loadRequest(Uri.parse('https://www.google.com'));
+      ..loadRequest(initialUri);
   }
 
   Future<void> _navigate() async {
