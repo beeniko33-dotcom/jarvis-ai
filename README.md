@@ -35,7 +35,7 @@ cp .env.example .env
 uvicorn api.bridge:app --host 127.0.0.1 --port 8000
 ```
 
-Open http://127.0.0.1:8000. The development server is intended for localhost only. The public `/healthz` endpoint reports liveness; `/diagnostic` and `/command` require a bearer token when one is configured.
+Open http://127.0.0.1:8000. The development server is intended for localhost only. The public `/healthz` endpoint reports liveness; `/diagnostic`, `/command`, and `/conversation` require a bearer token when one is configured.
 
 For local Ollama chat, install Ollama separately, pull the configured model (default `llama3`), and start the Ollama service. The API will truthfully report a degraded/fallback runtime if optional dependencies are unavailable.
 
