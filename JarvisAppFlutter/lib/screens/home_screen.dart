@@ -57,6 +57,34 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final text = _input.text.trim();
     if (text.isEmpty || ref.read(assistantProvider).isLoading) return;
     _input.clear();
+    final lower = text.toLowerCase();
+    final wantsContent = RegExp(r'\\b(create|write|draft|make|generate|compose|design)\\b').hasMatch(lower) ||
+        lower.contains('content studio');
+    if (wantsContent) {
+      final result = await Navigator.of(context).push<String>(
+        MaterialPageRoute(builder: (_) => ContentStudioScreen(initialPrompt: text)),
+      );
+      if (!mounted) return;
+      if (result != null && result.trim().isNotEmpty) {
+        ref.read(assistantProvider.notifier).addToolResult('Content Studio draft', result);
+      } else {
+        _input.text = text;
+      }
+      return;
+    }
+    if (lower.contains('optimizer') || lower.contains('optimize performance') || lower.contains('speed up jarvis')) {
+      await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const OptimizerScreen()));
+      if (mounted) ref.read(assistantProvider.notifier).addToolResult(
+        'Optimizer opened',
+        'Performance monitor and memory-saver controls are ready. Apply the memory-saver profile or inspect frame and image-cache metrics.',
+      );
+      return;
+    }
+    if (lower.startsWith('browse ') || lower.startsWith('open website') ||
+        lower.startsWith('search the web') || lower.startsWith('browse the web')) {
+      await _openBrowser();
+      return;
+    }
     await ref.read(assistantProvider.notifier).sendCommand(text);
     // Replies are intentionally silent. Audio is available only through Read aloud.
   }
