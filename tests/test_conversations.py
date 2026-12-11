@@ -39,3 +39,22 @@ def test_conversation_limit_returns_latest_messages(tmp_path):
     messages = store.recent_messages(limit=3)
     assert len(messages) == 3
     assert messages[-1]["content"] == "assistant 3"
+
+
+
+def test_api_agent_persists_turns_across_instances(tmp_path, monkeypatch):
+    import core.service as service
+
+    db = tmp_path / "agent-conversations.sqlite3"
+    monkeypatch.setenv("JARVIS_CONVERSATIONS_DB", str(db))
+    monkeypatch.setattr(service, "VectorMemory", None)
+    monkeypatch.setattr(service, "OLLAMA_AVAILABLE", False)
+
+    first = service.SelfAwareAgent()
+    first.process_command("what time is it?")
+    assert [m["role"] for m in first.get_conversation()] == ["user", "assistant"]
+
+    second = service.SelfAwareAgent()
+    history = second.get_conversation()
+    assert history[0]["content"] == "what time is it?"
+    assert history[1]["role"] == "assistant"
