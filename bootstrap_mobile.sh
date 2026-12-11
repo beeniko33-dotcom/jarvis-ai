@@ -183,7 +183,7 @@ gradle = gradle_path.read_text(encoding="utf-8")
 if "signingConfigs.debug" not in gradle and 'signingConfigs.getByName("debug")' not in gradle:
     if gradle_path.name.endswith(".kts"):
         gradle, count = re.subn(
-            r"(release\\s*\\{)",
+            r"(release\s*\{)",
             r'\\1\\n            signingConfig = signingConfigs.getByName("debug")',
             gradle,
             count=1,
