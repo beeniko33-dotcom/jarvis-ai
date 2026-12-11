@@ -6,7 +6,7 @@ set -e
 
 echo "Building JARVIS Android APK..."
 
-cd /workspaces/jarvis-ai/JarvisAppFlutter
+cd "$(dirname "$0")/JarvisAppFlutter"
 
 echo "1. Getting dependencies..."
 flutter pub get
