@@ -97,7 +97,7 @@ class SelfAwareAgent:
         elif "diagnostics" in cmd_lower or "status" in cmd_lower or "cpu" in cmd_lower or "ram" in cmd_lower:
             cpu = psutil.cpu_percent()
             mem = psutil.virtual_memory().percent
-            response = f"System diagnostics: CPU {cpu}%, Memory {mem}%. All systems nominal."
+            response = f"System metrics: CPU {cpu}%, Memory {mem}%. Other integrations were not tested."
         elif "joke" in cmd_lower:
             response = "Why did the AI go to therapy? Too many unresolved issues! Haha."
         elif "weather" in cmd_lower:
