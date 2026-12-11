@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_tts/flutter_tts.dart';
@@ -29,7 +31,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   @override
   void initState() {
     super.initState();
-    _initTts();
+    unawaited(_initTts());
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) ref.read(assistantProvider.notifier).loadConversation();
     });
@@ -129,7 +131,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('JARVIS API address updated.')),
       );
-      ref.read(assistantProvider.notifier).loadConversation();
+      unawaited(ref.read(assistantProvider.notifier).loadConversation());
     } on FormatException catch (error) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(error.message)),
@@ -142,8 +144,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     _commandController.dispose();
     _baseUrlController.dispose();
     _tokenController.dispose();
-    _speech.cancel();
-    _flutterTts.stop();
+    unawaited(_speech.cancel());
+    unawaited(_flutterTts.stop());
     super.dispose();
   }
 
@@ -242,7 +244,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             ),
                             onChanged: ApiService.setBearerToken,
                             onSubmitted: (_) =>
-                                ref.read(assistantProvider.notifier).loadConversation(),
+                                unawaited(ref.read(assistantProvider.notifier).loadConversation()),
                           ),
                           const SizedBox(height: 8),
                           const Align(
@@ -299,9 +301,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                   ? null
                                   : () {
                                       if (_isListening) {
-                                        _stopListening();
+                                        unawaited(_stopListening());
                                       } else {
-                                        _startListening();
+                                        unawaited(_startListening());
                                       }
                                     },
                             ),
