@@ -35,6 +35,7 @@ small{color:var(--muted)}.tabs{display:flex;gap:6px;margin:12px 0}.tabs button{w
       <div class="row"><button id="vr" disabled>Enter VR</button><button id="refresh" class="secondary" disabled>Refresh avatars</button></div>
       <small>VR requires a secure HTTPS origin, WebXR support and a compatible headset. Otherwise use the interactive 3D preview.</small>
       <div id="avatars"></div>
+      <div id="pendingProposals"></div>
     </section>
     <section class="panel">
       <div class="tabs"><button data-tab="avatar">Avatar lab</button><button data-tab="video">Video studio</button><button data-tab="world">World builder</button></div>
@@ -97,8 +98,24 @@ function drawPart(vp,x,y,z,sx,sy,sz,color){const model=matMul(translate(x,y,z),s
 function drawAvatar(vp,x,profile){const colors=profile.palette||["#345678","#aaddff"],a=hexColor(colors[0]),b=hexColor(colors[1]);drawPart(vp,x,1.1,0,.32,.48,.2,a);drawPart(vp,x,1.78,0,.25,.25,.25,b);drawPart(vp,x-.43,1.13,0,.12,.48,.13,b);drawPart(vp,x+.43,1.13,0,.12,.48,.13,b);drawPart(vp,x-.17,.43,0,.14,.42,.16,a);drawPart(vp,x+.17,.43,0,.14,.42,.16,a)}
 function renderView(view,frame){const vp=matMul(view.projectionMatrix,view.transform.inverse.matrix);if(view.viewport)gl.viewport(view.viewport.x,view.viewport.y,view.viewport.width,view.viewport.height);else gl.viewport(0,0,canvas.width,canvas.height);gl.clearColor(.025,.055,.095,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);drawPart(vp,0,-.12,0,5,.08,5,[.10,.19,.28,1]);drawAvatar(vp,-1.05,profiles.jarvis);drawAvatar(vp,1.05,profiles.niko)}
 function preview(){if(session)return;if(raf)cancelAnimationFrame(raf);const w=canvas.clientWidth,h=canvas.clientHeight;if(canvas.width!==w*devicePixelRatio||canvas.height!==h*devicePixelRatio){canvas.width=w*devicePixelRatio;canvas.height=h*devicePixelRatio;}const p=perspective(Math.PI/3,canvas.width/canvas.height,.1,100);const v=translate(0,-1.1,-7);renderView({projectionMatrix:p,transform:{inverse:{matrix:v}}});raf=requestAnimationFrame(preview)}
-async function loadProfiles(){const r=await api("/creative/avatars");for(const a of r.avatars)profiles[a.agent_id]=a.profile;drawCards(r.avatars);preview()}
+async function loadProfiles(){const r=await api("/creative/avatars");for(const a of r.avatars)profiles[a.agent_id]=a.profile;drawCards(r.avatars);await loadProposals();preview()}
 function drawCards(items){$("avatars").innerHTML=items.map(a=>'<div class="avatarcard"><b>'+escapeText(a.profile.display_name)+'</b> · '+escapeText(a.agent_id.toUpperCase())+'<br><small>Revision '+a.revision+' · '+escapeText(a.profile.body_style)+' · '+escapeText(a.profile.voice_style)+'</small></div>').join("")}
+
+async function loadProposals(){
+ const r=await api("/creative/avatar-proposals");
+ const root=$("pendingProposals");root.replaceChildren();
+ const heading=document.createElement("h3");heading.textContent="AI proposals awaiting your approval";root.appendChild(heading);
+ if(!r.proposals.length){const empty=document.createElement("small");empty.textContent="No pending proposals. JARVIS and Niko can submit their own avatar ideas here.";root.appendChild(empty);return}
+ for(const p of r.proposals){
+  const card=document.createElement("div");card.className="avatarcard";
+  const title=document.createElement("b");title.textContent=p.profile.display_name+" · "+p.proposed_by.toUpperCase();
+  const detail=document.createElement("small");detail.textContent=" "+p.profile.body_style+" · "+p.profile.voice_style+" · "+p.profile.motion_style;
+  const approve=document.createElement("button");approve.textContent="Approve "+p.agent_id+" avatar";
+  approve.onclick=async()=>{approve.disabled=true;try{const done=await api("/creative/avatars/"+p.agent_id+"/proposals/"+p.proposal_id+"/approve",{method:"POST"});status("proposalStatus","Published "+p.agent_id+" avatar revision "+done.revision+".");await loadProfiles()}catch(e){approve.disabled=false;status("proposalStatus",e.message)}};
+  card.append(title,document.createElement("br"),detail,approve);root.appendChild(card);
+ }
+}
+
 function escapeText(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 async function api(path,options={}){const token=$("token").value.trim();const auth=token?{"Authorization":"Bearer "+token}:{};const r=await fetch(path,{...options,headers:{...auth,"Content-Type":"application/json",...(options.headers||{})}});const body=await r.json().catch(()=>({}));if(!r.ok)throw Error(body.detail||("API error "+r.status));return body}
 $("connect").onclick=async()=>{try{await loadProfiles();$("vr").disabled=false;$("refresh").disabled=false;status("status","Connected. Both virtual identities loaded.");}catch(e){status("status",e.message)}};
