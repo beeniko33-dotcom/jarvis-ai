@@ -23,7 +23,7 @@ class _OptimizerScreenState extends State<OptimizerScreen> {
       _samples++;
       if (ms > _worstMs) _worstMs = ms;
     }
-    if (_recent.isNotEmpty && mounted) {
+    if (_recent.isNotEmpty && mounted && _samples % 15 == 0) {
       setState(() => _averageMs = _recent.reduce((a, b) => a + b) / _recent.length);
     }
   }
