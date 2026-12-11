@@ -113,7 +113,7 @@ class SelfAwareAgent:
         )):
             return self._record_turn(
                 cmd,
-                "Forex intelligence is disabled until verified market data is connected. No signal or trade was generated.",
+                "Forex intelligence is disabled until verified market data is connected. No market signal or trade was generated.",
             )
         elif any(term in cmd_lower for term in (
             "device", "control", "execute", "lights", "thermostat", "tv", "lock",
