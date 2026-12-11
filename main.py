@@ -12,12 +12,6 @@ import json
 import sys
 sys.path.append('.')
 
-try:
-    from hacking_brain import HackingBrain
-    HACKING_AVAILABLE = True
-except:
-    HACKING_AVAILABLE = False
-
 from core.agent import JarvisAgents
 from core.memory import VectorMemory
 from core.brain import AdvancedBrain
@@ -60,7 +54,6 @@ class SelfAwareAgent:
         self.agents = JarvisAgents()
         self.optimizer = Optimizer()
         self.brain = AdvancedBrain()
-        self.hacking = HackingBrain() if HACKING_AVAILABLE else None
 
     def speak(self, text):
         print("JARVIS:", text)
@@ -88,7 +81,7 @@ class SelfAwareAgent:
     def process_command(self, cmd):
         context = self.memory.get_context()
         vector_context = "\n".join(self.vector_memory.query(cmd))
-        full_prompt = f"Context:\n{context}\nVector Recall:\n{vector_context}\nUser: {cmd}\nRespond as witty, self-aware JARVIS:"
+        full_prompt = f"Context:\n{context}\nVector Recall:\n{vector_context}\nUser: {cmd}\nRespond as a helpful JARVIS assistant:"
 
         cmd_lower = cmd.lower()
         
@@ -109,7 +102,7 @@ class SelfAwareAgent:
             response = "Why did the AI go to therapy? Too many unresolved issues! Haha."
         elif "weather" in cmd_lower:
             response = "Weather integration is unavailable: no verified weather provider is configured."
-        elif "optimize" in cmd_lower or "improve" in cmd_lower or "self" in cmd_lower:
+        elif "optimize" in cmd_lower or "improve" in cmd_lower:
             self.optimizer.reflect_and_improve("User requested optimization")
             response = "Performance review recorded. JARVIS does not modify its own code automatically."
         elif "switch mic" in cmd_lower or "microphone" in cmd_lower:
@@ -121,7 +114,7 @@ class SelfAwareAgent:
             cpu = psutil.cpu_percent()
             mem = psutil.virtual_memory().percent
             disk = psutil.disk_usage('/').percent
-            response = f"Full System Diagnostic:\nCPU: {cpu}%\nMemory: {mem}%\nDisk: {disk}%\nAll subsystems operational."
+            response = f"Full System Diagnostic:\nCPU: {cpu}%\nMemory: {mem}%\nDisk: {disk}%\nOnly operating-system metrics were collected; external integrations were not tested."
         elif "shutdown" in cmd_lower or "reboot" in cmd_lower:
             response = "System control command acknowledged but safety protocol prevents actual shutdown."
         elif "search" in cmd_lower or "research" in cmd_lower or "news" in cmd_lower:
@@ -131,7 +124,7 @@ class SelfAwareAgent:
                 response = str(result)
             except Exception as e:
                 self.optimizer.log_error(e)
-                response = "Research initiated via agents."
+                response = "Live research is unavailable: no verified search provider is configured. No live sources were queried."
         else:
             # LLM fallback for everything else
             try:
