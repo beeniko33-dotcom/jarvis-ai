@@ -19,7 +19,7 @@ class AssistantNotifier extends StateNotifier<AssistantState> {
     state = state.copyWith(
       response: result,
       status: '$label completed',
-      history: [...state.history, 'JARVIS: $label\\n$result'],
+      history: [...state.history, 'JARVIS: $label\n$result'],
     );
   }
 
