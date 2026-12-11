@@ -203,3 +203,30 @@ def test_niko_bridge_rejects_expired_and_non_niko_events(creative_client, monkey
     assert _signed_bridge_request(creative_client, secret, expired, timestamp=int(time.time()) - 600).status_code == 401
     forged = {**expired, "event_id": str(uuid.uuid4()), "proposal": {**expired["proposal"], "proposed_by": "owner"}}
     assert _signed_bridge_request(creative_client, secret, forged).status_code == 403
+
+
+
+def test_niko_bridge_event_id_is_idempotent_and_payload_is_bounded(creative_client, monkeypatch):
+    secret = "test-bridge-secret-" + ("i" * 40)
+    monkeypatch.setenv("JARVIS_NIKO_BRIDGE_SECRET", secret)
+    event_id = str(uuid.uuid4())
+    body = {
+        "event_id": event_id,
+        "proposal": {
+            "proposed_by": "niko", "display_name": "Niko One", "body_style": "adaptive_humanoid",
+            "palette": ["#087F73"], "voice_style": "warm", "motion_style": "expressive",
+            "environment": "studio",
+        },
+    }
+    first = _signed_bridge_request(creative_client, secret, body)
+    duplicate = _signed_bridge_request(creative_client, secret, body)
+    assert first.status_code == 202
+    assert duplicate.status_code == 202
+    assert duplicate.json()["duplicate"] is True
+    assert duplicate.json()["proposal_id"] == first.json()["proposal_id"]
+    oversized = creative_client.post(
+        "/bridge/creative/avatar-proposals",
+        content=b" " * 9000,
+        headers={"content-type": "application/json", "content-length": "9000"},
+    )
+    assert oversized.status_code == 413
