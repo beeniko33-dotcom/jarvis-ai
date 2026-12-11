@@ -1,0 +1,95 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+class ContentStudioScreen extends StatefulWidget {
+  const ContentStudioScreen({super.key});
+  @override
+  State<ContentStudioScreen> createState() => _ContentStudioScreenState();
+}
+
+class _ContentStudioScreenState extends State<ContentStudioScreen> {
+  static const _types = ['Social post', 'Blog article', 'Email', 'Video script', 'Product description', 'SEO outline', 'Story', 'Lesson plan', 'Podcast outline', 'Image prompt', 'Video-generation prompt', 'Code specification'];
+  final _topic = TextEditingController();
+  final _audience = TextEditingController();
+  final _details = TextEditingController();
+  final _output = TextEditingController();
+  String _type = _types.first;
+  String _tone = 'Clear and engaging';
+
+  String _buildDraft() {
+    final topic = _topic.text.trim();
+    final audience = _audience.text.trim().isEmpty ? 'the intended audience' : _audience.text.trim();
+    final details = _details.text.trim().isEmpty ? 'Add verified facts, examples and a clear next step.' : _details.text.trim();
+    switch (_type) {
+      case 'Social post':
+        return 'HOOK\nA compelling opening about $topic.\n\nPOST\nExplain why $topic matters to $audience. Use a $_tone voice.\n\nDETAILS\n$details\n\nCALL TO ACTION\nInvite readers to comment, share or take one clear next step.\n\nHASHTAGS\n#${topic.replaceAll(RegExp(r'[^A-Za-z0-9]'), '')} #Learn #Ideas';
+      case 'Blog article':
+        return '# $topic\n\n## Introduction\nIntroduce the problem and why it matters to $audience.\n\n## Key ideas\n$details\n\n## Practical steps\n1. Define the goal.\n2. Apply the most relevant idea.\n3. Measure the result.\n\n## Conclusion\nSummarize the main insight and give the reader a next step.';
+      case 'Email':
+        return 'Subject: $topic\n\nHello,\n\nI am reaching out about $topic.\n\n$details\n\nPlease let me know the best next step.\n\nBest regards';
+      case 'Video script':
+        return 'TITLE: $topic\n\n[OPENING — 0:00]\nStart with a strong visual and hook for $audience.\n\n[MAIN SECTION]\n$details\n\n[DEMO / EXAMPLE]\nShow one concrete example.\n\n[CLOSING]\nRecap the key point and invite viewers to follow or take action.';
+      case 'Product description':
+        return '$topic\n\nDesigned for $audience.\n\nBENEFITS\n$details\n\nWHY IT MATTERS\nExplain the practical outcome, key differentiator and who benefits most.\n\nNEXT STEP\nAdd a truthful call to action. Confirm all specifications before publishing.';
+      case 'SEO outline':
+        return 'SEO CONTENT BRIEF: $topic\n\nSEARCH INTENT\nWhat is $audience trying to accomplish?\n\nPRIMARY KEYWORD\n$topic\n\nOUTLINE\n1. Clear, intent-matching title\n2. Direct answer / introduction\n3. Main sections covering: $details\n4. Useful examples and FAQs\n5. Concise conclusion\n\nAdd original evidence, descriptive headings, useful internal links and a factual meta description.';
+      case 'Story':
+        return 'TITLE: $topic\n\nA character wants something important, but an unexpected obstacle changes the plan. Establish the setting, raise the stakes and let the character make a difficult choice.\n\nSTORY NOTES\n$details\n\nWrite for $audience in a $_tone style. Give the ending a meaningful consequence.';
+      case 'Lesson plan':
+        return 'LESSON: $topic\n\nLEARNERS: $audience\n\nOBJECTIVES\n- Explain the central concept.\n- Apply it in a practical task.\n- Check understanding.\n\nMATERIAL\n$details\n\nFLOW\n1. Introduction and prior knowledge\n2. Demonstration\n3. Guided practice\n4. Independent activity\n5. Assessment and recap';
+      case 'Podcast outline':
+        return 'EPISODE: $topic\n\nINTRO\nWelcome listeners and frame the question.\n\nSEGMENTS\n1. Context and why it matters to $audience\n2. Main discussion: $details\n3. Example or guest questions\n4. Key takeaways\n\nOUTRO\nSummarize and invite listener feedback.';
+      case 'Image prompt':
+        return 'IMAGE GENERATION PROMPT\nSubject: $topic\nAudience / use: $audience\nVisual direction: $details\nStyle and mood: $_tone\nComposition: specify subject placement, camera angle, lighting, color palette, background and aspect ratio.\nQuality: coherent anatomy, clean details, no unintended text or watermark.\n\nThis is a prompt draft; image rendering requires a connected image-generation engine.';
+      case 'Video-generation prompt':
+        return 'VIDEO PROMPT\nConcept: $topic\nAudience: $audience\nScene and action: $details\nTone: $_tone\nSpecify shot size, camera movement, lighting, environment, subject continuity, motion, duration, frame rate and aspect ratio. Avoid abrupt scene changes unless requested.\n\nThis is a prompt draft; video rendering requires a connected video-generation engine.';
+      default:
+        return 'BUILD SPECIFICATION: $topic\n\nUSERS: $audience\n\nREQUIREMENTS\n$details\n\nInclude acceptance criteria, edge cases, accessibility, privacy and security requirements, tests, failure handling and a rollback plan. Do not include secrets in source code.';
+    }
+  }
+
+  void _generate() {
+    if (_topic.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Enter a topic or project first.')));
+      return;
+    }
+    setState(() => _output.text = _buildDraft());
+  }
+
+  @override
+  void dispose() { _topic.dispose(); _audience.dispose(); _details.dispose(); _output.dispose(); super.dispose(); }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Content Studio'), actions: [
+        IconButton(tooltip: 'Copy draft', onPressed: _output.text.isEmpty ? null : () => Clipboard.setData(ClipboardData(text: _output.text)), icon: const Icon(Icons.copy)),
+      ]),
+      body: ListView(padding: const EdgeInsets.all(16), children: [
+        const Text('Create a structured first draft', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 6),
+        const Text('Works offline with reusable templates. These are drafting tools, not a connected generative AI or media-rendering service.', style: TextStyle(color: Colors.white60)),
+        const SizedBox(height: 18),
+        DropdownButtonFormField<String>(value: _type, decoration: const InputDecoration(labelText: 'Content type', border: OutlineInputBorder()), items: _types.map((type) => DropdownMenuItem(value: type, child: Text(type))).toList(), onChanged: (value) { if (value != null) setState(() => _type = value); }),
+        const SizedBox(height: 12),
+        TextField(controller: _topic, decoration: const InputDecoration(labelText: 'Topic / working title', border: OutlineInputBorder())),
+        const SizedBox(height: 12),
+        TextField(controller: _audience, decoration: const InputDecoration(labelText: 'Target audience (optional)', border: OutlineInputBorder())),
+        const SizedBox(height: 12),
+        DropdownButtonFormField<String>(value: _tone, decoration: const InputDecoration(labelText: 'Tone', border: OutlineInputBorder()), items: const ['Clear and engaging', 'Professional', 'Friendly', 'Persuasive', 'Educational', 'Creative'].map((tone) => DropdownMenuItem(value: tone, child: Text(tone))).toList(), onChanged: (value) { if (value != null) setState(() => _tone = value); }),
+        const SizedBox(height: 12),
+        TextField(controller: _details, minLines: 3, maxLines: 6, decoration: const InputDecoration(labelText: 'Key points, facts or requirements', alignLabelWithHint: true, border: OutlineInputBorder())),
+        const SizedBox(height: 14),
+        FilledButton.icon(onPressed: _generate, icon: const Icon(Icons.auto_awesome), label: const Text('Build draft')),
+        if (_output.text.isNotEmpty) ...[
+          const SizedBox(height: 20),
+          const Text('Your draft', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 8),
+          TextField(controller: _output, minLines: 12, maxLines: null, decoration: const InputDecoration(border: OutlineInputBorder(), alignLabelWithHint: true)),
+          const SizedBox(height: 10),
+          OutlinedButton.icon(onPressed: () => Clipboard.setData(ClipboardData(text: _output.text)), icon: const Icon(Icons.copy), label: const Text('Copy draft')),
+        ],
+      ]),
+    );
+  }
+}
