@@ -12,7 +12,10 @@ import json
 import sys
 sys.path.append('.')
 
-from core.memory import VectorMemory
+try:
+    from core.memory import VectorMemory
+except Exception:
+    VectorMemory = None
 from core.brain import AdvancedBrain
 from optimizer import Optimizer
 
@@ -47,11 +50,16 @@ class Memory:
 class SelfAwareAgent:
     def __init__(self):
         self.memory = Memory()
-        self.vector_memory = VectorMemory()
         self.performance_log = []
         self.tts_engine = pyttsx3.init()
         self.optimizer = Optimizer()
         self.brain = AdvancedBrain()
+        self.vector_memory = None
+        if VectorMemory is not None:
+            try:
+                self.vector_memory = VectorMemory()
+            except Exception as exc:
+                self.optimizer.log_error(exc)
 
     def speak(self, text):
         print("JARVIS:", text)
@@ -107,7 +115,11 @@ class SelfAwareAgent:
             response = "Microphone selection is not implemented in this build."
         elif "reminder" in cmd_lower or "todo" in cmd_lower:
             response = f"Saved locally: {cmd}. No notification was scheduled."
-            self.vector_memory.add(cmd, "User reminder logged.")
+            if self.vector_memory is not None:
+                try:
+                    self.vector_memory.add(cmd, "User reminder logged.")
+                except Exception as exc:
+                    self.optimizer.log_error(exc)
         elif "full diagnostic" in cmd_lower or "full system" in cmd_lower:
             cpu = psutil.cpu_percent()
             mem = psutil.virtual_memory().percent
@@ -127,7 +139,11 @@ class SelfAwareAgent:
                 response = "The local language model is unavailable. Check that Ollama is running and the configured model is installed."
 
         self.memory.add(cmd, response)
-        self.vector_memory.add(f"User: {cmd} | Jarvis: {response}")
+        if self.vector_memory is not None:
+            try:
+                self.vector_memory.add(f"User: {cmd} | Jarvis: {response}")
+            except Exception as exc:
+                self.optimizer.log_error(exc)
         self.self_reflect(cmd, response)
         return response
 
