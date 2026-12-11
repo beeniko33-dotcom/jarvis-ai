@@ -63,3 +63,9 @@ jobs:
         run: npm install
       - name: Type-check Cloudflare Worker
         run: npm run typecheck
+      - name: Bundle Worker without deploying
+        run: npx wrangler deploy --dry-run --outdir=dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jarvis-worker-qa-bundle
+          path: cloudflare/jarvis-mobile-api/dist/
