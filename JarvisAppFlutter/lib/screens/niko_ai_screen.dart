@@ -34,6 +34,7 @@ class _NikoAiScreenState extends State<NikoAiScreen> {
   bool _specialistPanel = false;
   String _status = 'Connect your Niko workspace to continue.';
   String _error = '';
+  String _runtimeSummary = 'Runtime diagnostics have not been loaded.';
 
   @override
   void initState() {
@@ -92,10 +93,31 @@ class _NikoAiScreenState extends State<NikoAiScreen> {
     if (!_signedIn || _checkingProvider) return;
     setState(() => _checkingProvider = true);
     try {
-      final ready = await _service.checkFreeProvider();
+      final results = await Future.wait([
+        _service.checkFreeProvider(),
+        _service.getRuntimeStatus(),
+        _service.getTools(),
+      ]);
+      final ready = results[0] as bool;
+      final runtime = results[1] as Map<String, dynamic>;
+      final self = runtime['self'] is Map
+          ? Map<String, dynamic>.from(runtime['self'] as Map)
+          : <String, dynamic>{};
+      final capabilities = self['capabilities'] is Map
+          ? Map<String, dynamic>.from(self['capabilities'] as Map)
+          : <String, dynamic>{};
+      final constraints = self['constraints'] is Map
+          ? Map<String, dynamic>.from(self['constraints'] as Map)
+          : <String, dynamic>{};
+      final tools = results[2] as List<Map<String, dynamic>>;
+      final connectedTools = tools.where((tool) => tool['connected'] == true).length;
+      final research = capabilities['web_research'] == true ? 'web research available' : 'web research unavailable';
+      final memory = capabilities['persistent_memory'] == true ? 'owner memory available' : 'owner memory unavailable';
+      final execution = constraints['external_execution'] == true ? 'external execution enabled' : 'external execution disabled';
       if (!mounted) return;
       setState(() {
         _freeProviderReady = ready;
+        _runtimeSummary = '${research} · ${memory} · ${connectedTools} connected tools · ${execution}';
         _status = ready
             ? 'Niko free model is available · paid inference remains disabled'
             : 'Niko account connected · no free model provider is currently available';
@@ -313,6 +335,19 @@ class _NikoAiScreenState extends State<NikoAiScreen> {
               )),
               if (_checkingProvider) const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)),
             ],
+          ),
+        ),
+        Container(
+          width: double.infinity,
+          margin: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+          decoration: BoxDecoration(
+            color: const Color(0xff111a25),
+            borderRadius: BorderRadius.circular(11),
+          ),
+          child: Text(
+            _runtimeSummary,
+            style: const TextStyle(color: Colors.white54, fontSize: 10, height: 1.4),
           ),
         ),
         SwitchListTile(
