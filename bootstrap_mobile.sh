@@ -32,6 +32,14 @@ flutter create \
   --no-pub \
   "$GENERATED"
 
+# Preserve the incomplete native folders once before replacing generated files.
+BACKUP_DIR="$PROJECT_DIR/.native-scaffold-backup"
+if [[ ! -d "$BACKUP_DIR" ]]; then
+  mkdir -p "$BACKUP_DIR"
+  [[ ! -d "$PROJECT_DIR/android" ]] || cp -R "$PROJECT_DIR/android" "$BACKUP_DIR/android"
+  [[ ! -d "$PROJECT_DIR/ios" ]] || cp -R "$PROJECT_DIR/ios" "$BACKUP_DIR/ios"
+fi
+
 rm -rf "$PROJECT_DIR/android" "$PROJECT_DIR/ios"
 cp -R "$GENERATED/android" "$PROJECT_DIR/android"
 cp -R "$GENERATED/ios" "$PROJECT_DIR/ios"
@@ -129,4 +137,5 @@ with plist_path.open("wb") as target:
 PY
 
 echo "Android and iOS native scaffolding regenerated."
+echo "Previous incomplete platform files are preserved in JarvisAppFlutter/.native-scaffold-backup/."
 echo "Next run: cd JarvisAppFlutter && flutter pub get"
