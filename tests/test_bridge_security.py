@@ -44,7 +44,7 @@ def test_device_actions_are_not_claimed(client):
 
 
 def test_security_tool_commands_are_not_executed(client):
-    response = client.post("/command", json={"command": "run nmap against example.com"})
+    response = client.post("/command", json={"command": "run sqlmap against example.com"})
     assert response.status_code == 200
     assert "no command was executed" in response.json()["response"].lower()
 
