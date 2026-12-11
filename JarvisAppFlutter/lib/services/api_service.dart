@@ -6,7 +6,9 @@ import 'package:http/http.dart' as http;
 class ApiService {
   ApiService();
 
-  static const String _defaultUrl = 'http://10.0.2.2:8000';
+  // Supply the deployed HTTPS endpoint at build time, or enter it in Connection settings.
+  // 10.0.2.2 is only the Android emulator host bridge; it never works on a physical phone.
+  static const String _defaultUrl = String.fromEnvironment('JARVIS_API_URL');
   static String _baseUrl = _defaultUrl;
   static String _bearerToken = '';
 
@@ -21,7 +23,27 @@ class ApiService {
         !const ['http', 'https'].contains(parsed.scheme)) {
       throw const FormatException('Enter a valid http:// or https:// API URL.');
     }
+    final isLocal = const ['localhost', '127.0.0.1', '10.0.2.2'].contains(parsed.host);
+    if (!isLocal && parsed.scheme != 'https') {
+      throw const FormatException('Use HTTPS for a remote JARVIS API server.');
+    }
     _baseUrl = normalized;
+  }
+
+  Future<String> checkConnection() async {
+    if (_baseUrl.isEmpty) {
+      throw Exception('Set your deployed JARVIS HTTPS API URL in Connection settings.');
+    }
+    try {
+      final response = await http.get(Uri.parse('$_baseUrl/healthz'))
+          .timeout(const Duration(seconds: 8));
+      if (response.statusCode == 200) return 'JARVIS API is reachable.';
+      throw Exception('Server responded with HTTP ${response.statusCode}.');
+    } on TimeoutException {
+      throw Exception('Connection check timed out. Confirm the API URL and that the server is online.');
+    } on http.ClientException {
+      throw Exception('Could not reach this server. Check the URL and network connection.');
+    }
   }
 
   /// Kept in memory only; the app does not persist shared API credentials.
@@ -62,6 +84,9 @@ class ApiService {
   }
 
   Future<String> sendCommand(String command) async {
+    if (_baseUrl.isEmpty) {
+      throw Exception('Set your deployed JARVIS HTTPS API URL in Connection settings.');
+    }
     final uri = Uri.parse('$_baseUrl/command');
     final headers = _headers;
 
@@ -73,9 +98,9 @@ class ApiService {
             headers: headers,
             body: jsonEncode({'command': command}),
           )
-          .timeout(const Duration(seconds: 30));
+          .timeout(const Duration(seconds: 90));
     } on TimeoutException {
-      throw Exception('JARVIS API timed out after 30 seconds.');
+      throw Exception('JARVIS API timed out after 90 seconds.');
     } on http.ClientException {
       throw Exception('Could not connect to JARVIS. Check the API URL and network.');
     }
