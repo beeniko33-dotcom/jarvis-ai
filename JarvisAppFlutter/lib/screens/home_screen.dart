@@ -215,7 +215,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               itemBuilder: (context, index) {
                 final line = state.history[index];
                 final mine = line.startsWith('You:');
-                final content = line.replaceFirst(RegExp(r'^(You|JARVIS|Error):\\s*'), '');
+                final content = line.replaceFirst(RegExp(r'^(You|JARVIS|Error):\s*'), '');
                 return Align(
                   alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
                   child: Container(
