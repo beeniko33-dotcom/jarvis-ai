@@ -129,7 +129,7 @@ class ApiService {
           Uri.parse('$_baseUrl/command'),
           headers: _headers,
           body: jsonEncode({'command': normalized}),
-        ).timeout(const Duration(seconds: 18));
+        ).timeout(const Duration(seconds: 7));
 
         if (response.statusCode == 200) {
           final body = jsonDecode(response.body) as Map<String, dynamic>;
