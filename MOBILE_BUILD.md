@@ -27,7 +27,7 @@ The checked-in Android/iOS folders were incomplete. Generate current platform wr
 bash bootstrap_mobile.sh
 ```
 
-This replaces only the incomplete generated `android/` and `ios/` directories. It does not modify Dart source. It also configures microphone/speech disclosures and permits cleartext HTTP only for local emulator/loopback hosts; production endpoints must use HTTPS.
+This replaces only the generated `android/` and `ios/` directories after preserving their current contents in the git-ignored `JarvisAppFlutter/.native-scaffold-backup/` folder. It does not modify Dart source. It also configures microphone/speech disclosures and permits cleartext HTTP only for local emulator/loopback hosts; production endpoints must use HTTPS.
 
 ## 3. Build Android
 
