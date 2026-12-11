@@ -269,7 +269,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             autocorrect: false,
                             enableSuggestions: false,
                             style: const TextStyle(color: Colors.white),
-                            decoration: const InputDecoration(
+                            decoration: InputDecoration(
                               labelText: 'API bearer token (required)',
                               hintText: _hasSavedToken ? 'A token is saved securely on this device' : 'Paste the token from secure pairing',
                               labelStyle: TextStyle(color: Colors.white70),
