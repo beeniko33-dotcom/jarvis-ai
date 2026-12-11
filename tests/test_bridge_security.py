@@ -29,8 +29,9 @@ def test_command_requires_valid_payload(client):
     assert client.post("/command", json={"command": "x" * 4001}).status_code == 422
 
 
-def test_finance_is_fail_closed(client):
-    response = client.post("/command", json={"command": "Analyze EURUSD"})
+@pytest.mark.parametrize("command", ["Analyze EURUSD", "Analyze gold", "trade GBPUSD"])
+def test_finance_is_fail_closed(client, command):
+    response = client.post("/command", json={"command": command})
     assert response.status_code == 200
     assert "disabled" in response.json()["response"].lower()
     assert "no signal or trade" in response.json()["response"].lower()
@@ -70,3 +71,11 @@ def test_diagnostics_do_not_claim_unverified_features(client):
     assert payload["status"] == "degraded"
     assert payload["components"]["finance"] == "disabled_until_verified_market_data"
     assert payload["components"]["device_automation"] == "disabled_until_connector_and_approval_engine"
+
+
+def test_websocket_uses_authenticated_subprotocol(client, monkeypatch):
+    monkeypatch.setenv("JARVIS_ENV", "production")
+    monkeypatch.setenv("JARVIS_API_TOKEN", "test-secret")
+    with client.websocket_connect("/ws", subprotocols=["jarvis", "bearer.test-secret"]) as websocket:
+        websocket.send_text("private ping")
+        assert websocket.receive_text() == "JARVIS HUD acknowledged (12 characters)."
