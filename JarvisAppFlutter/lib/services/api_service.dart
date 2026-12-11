@@ -29,12 +29,41 @@ class ApiService {
     _bearerToken = token.trim();
   }
 
-  Future<String> sendCommand(String command) async {
-    final uri = Uri.parse('$_baseUrl/command');
+  Map<String, String> get _headers {
     final headers = <String, String>{'Content-Type': 'application/json'};
     if (_bearerToken.isNotEmpty) {
       headers['Authorization'] = 'Bearer $_bearerToken';
     }
+    return headers;
+  }
+
+  Future<List<Map<String, dynamic>>> getConversation() async {
+    try {
+      final response = await http
+          .get(Uri.parse('$_baseUrl/conversation'), headers: _headers)
+          .timeout(const Duration(seconds: 15));
+      if (response.statusCode == 200) {
+        final body = jsonDecode(response.body) as Map<String, dynamic>;
+        final messages = body['messages'] as List<dynamic>? ?? [];
+        return messages
+            .whereType<Map<String, dynamic>>()
+            .toList(growable: false);
+      }
+      if (response.statusCode == 401 || response.statusCode == 503) {
+        throw Exception('Conversation history requires a valid API token.');
+      }
+      throw Exception('Conversation history request failed (' +
+          response.statusCode.toString() + ').');
+    } on TimeoutException {
+      throw Exception('Conversation history request timed out.');
+    } on http.ClientException {
+      throw Exception('Could not connect to the JARVIS conversation endpoint.');
+    }
+  }
+
+  Future<String> sendCommand(String command) async {
+    final uri = Uri.parse('$_baseUrl/command');
+    final headers = _headers;
 
     late final http.Response response;
     try {
