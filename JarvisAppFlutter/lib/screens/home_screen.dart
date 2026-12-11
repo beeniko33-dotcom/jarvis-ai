@@ -1,425 +1,262 @@
 import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:speech_to_text/speech_to_text.dart';
-
 import '../providers/assistant_provider.dart';
 import '../services/api_service.dart';
-import '../widgets/particle_orb.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
-
   @override
   ConsumerState<HomeScreen> createState() => _HomeScreenState();
 }
 
 class _HomeScreenState extends ConsumerState<HomeScreen> {
-  final TextEditingController _commandController = TextEditingController();
-  final TextEditingController _baseUrlController =
-      TextEditingController(text: ApiService.baseUrl);
-  final TextEditingController _tokenController = TextEditingController();
-  final FlutterTts _flutterTts = FlutterTts();
-  final SpeechToText _speech = SpeechToText();
-
-  bool _isListening = false;
-  bool _speechInitialized = false;
-  bool _speechAvailable = false;
-  bool _hasSavedToken = false;
+  final _input = TextEditingController();
+  final _url = TextEditingController(text: ApiService.baseUrl);
+  final _token = TextEditingController();
+  final _tts = FlutterTts();
+  final _speech = SpeechToText();
+  bool _listening = false, _speechReady = false, _hasToken = false;
 
   @override
   void initState() {
     super.initState();
-    unawaited(_initTts());
-    unawaited(_restoreCredentialsAndConversation());
+    unawaited(_initialize());
   }
 
-  Future<void> _restoreCredentialsAndConversation() async {
+  Future<void> _initialize() async {
     try {
       await ApiService.restoreBearerToken();
       if (!mounted) return;
-      setState(() => _hasSavedToken = ApiService.hasBearerToken);
+      setState(() => _hasToken = ApiService.hasBearerToken);
+      await _tts.setLanguage('en-US');
+      await _tts.setSpeechRate(0.92);
       await ref.read(assistantProvider.notifier).loadConversation();
-    } catch (_) {
-      // A missing secure-storage entry is normal on first launch.
+    } catch (_) {}
+  }
+
+  Future<void> _send() async {
+    final text = _input.text.trim();
+    if (text.isEmpty || ref.read(assistantProvider).isLoading) return;
+    _input.clear();
+    await ref.read(assistantProvider.notifier).sendCommand(text);
+    if (!mounted) return;
+    final answer = ref.read(assistantProvider).response;
+    if (answer.isNotEmpty) {
+      try { await _tts.speak(answer); } catch (_) {}
     }
   }
 
-  Future<void> _initTts() async {
+  Future<void> _voice() async {
     try {
-      await _flutterTts.setLanguage('en-US');
-      await _flutterTts.setSpeechRate(0.9);
-    } catch (_) {
-      // Text responses remain available when system speech is unavailable.
-    }
-  }
-
-  Future<void> _startListening() async {
-    try {
-      if (!_speechInitialized) {
-        _speechAvailable = await _speech.initialize(
-          options: [SpeechToText.androidNoBluetooth],
-          onStatus: (status) {
-            if (!mounted) return;
-            if (status == 'notListening' || status == 'done') {
-              setState(() => _isListening = false);
-            }
-          },
-        );
-        _speechInitialized = true;
+      if (!_speechReady) {
+        _speechReady = await _speech.initialize();
       }
-
-      if (!mounted) return;
-      if (!_speechAvailable) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Speech recognition is unavailable or microphone permission was denied.'),
-          ),
-        );
+      if (!_speechReady) {
+        _notice('Speech recognition is unavailable. You can still type.');
         return;
       }
-
-      setState(() => _isListening = true);
+      if (_listening) {
+        await _speech.stop();
+        if (mounted) setState(() => _listening = false);
+        return;
+      }
+      setState(() => _listening = true);
       await _speech.listen(
         listenOptions: SpeechListenOptions(
           listenFor: const Duration(seconds: 30),
           pauseFor: const Duration(seconds: 3),
           partialResults: true,
-          cancelOnError: true,
         ),
         onResult: (result) {
           if (!mounted || result.recognizedWords.isEmpty) return;
-          _commandController.value = TextEditingValue(
+          _input.value = TextEditingValue(
             text: result.recognizedWords,
-            selection: TextSelection.collapsed(
-              offset: result.recognizedWords.length,
-            ),
+            selection: TextSelection.collapsed(offset: result.recognizedWords.length),
           );
         },
       );
     } catch (_) {
-      if (mounted) {
-        setState(() => _isListening = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not start voice input.')),
-        );
-      }
+      if (mounted) setState(() => _listening = false);
+      _notice('Voice input could not start.');
     }
   }
 
-  Future<void> _stopListening() async {
-    try {
-      await _speech.stop();
-    } finally {
-      if (mounted) setState(() => _isListening = false);
-    }
-  }
-
-  Future<void> _sendCommand() async {
-    final command = _commandController.text.trim();
-    if (command.isEmpty || ref.read(assistantProvider).isLoading) return;
-
-    await ref.read(assistantProvider.notifier).sendCommand(command);
+  void _notice(String text) {
     if (!mounted) return;
-
-    _commandController.clear();
-    final response = ref.read(assistantProvider).response;
-    if (response.isNotEmpty) {
-      try {
-        await _flutterTts.speak(response);
-      } catch (_) {
-        // Keep the text response usable if TTS fails.
-      }
-    }
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
   }
 
-  Future<void> _testConnection() async {
-    try {
-      ApiService.setBaseUrl(_baseUrlController.text);
-      final result = await ApiService().checkConnection();
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(result)));
-      if (mounted) unawaited(ref.read(assistantProvider.notifier).loadConversation());
-    } catch (error) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.toString().replaceFirst('Exception: ', ''))),
-      );
-    }
-  }
-
-  void _saveEndpoint(String value) {
-    try {
-      ApiService.setBaseUrl(value);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('JARVIS API address updated.')),
-      );
-      unawaited(ref.read(assistantProvider.notifier).loadConversation());
-    } on FormatException catch (error) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.message)),
-      );
-    }
+  Future<void> _settings() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: const Color(0xff171d27),
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(20, 18, 20, 20 + MediaQuery.of(sheetContext).viewInsets.bottom),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Connection & privacy', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 8),
+              const Text('Standalone mode runs on this phone through Termux. Cloud AI is optional.', style: TextStyle(color: Colors.white70)),
+              const SizedBox(height: 16),
+              TextField(
+                controller: _url,
+                style: const TextStyle(color: Colors.white),
+                decoration: const InputDecoration(labelText: 'Local API address', hintText: 'http://127.0.0.1:8765'),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _token,
+                obscureText: true,
+                autocorrect: false,
+                enableSuggestions: false,
+                style: const TextStyle(color: Colors.white),
+                decoration: InputDecoration(labelText: 'Local API token', hintText: _hasToken ? 'Token saved securely' : 'Paste token from Termux'),
+                onChanged: ApiService.setBearerToken,
+              ),
+              const SizedBox(height: 14),
+              Wrap(spacing: 10, children: [
+                OutlinedButton(
+                  onPressed: () async {
+                    try {
+                      ApiService.setBaseUrl(_url.text);
+                      final msg = await ApiService().checkConnection();
+                      if (mounted) _notice(msg);
+                    } catch (e) { if (mounted) _notice(e.toString().replaceFirst('Exception: ', '')); }
+                  },
+                  child: const Text('Test local backend'),
+                ),
+                FilledButton(
+                  onPressed: () {
+                    try {
+                      ApiService.setBaseUrl(_url.text);
+                      Navigator.pop(sheetContext);
+                      _notice('Local backend settings saved.');
+                      unawaited(ref.read(assistantProvider.notifier).loadConversation());
+                    } catch (e) { _notice(e.toString()); }
+                  },
+                  child: const Text('Save'),
+                ),
+              ]),
+              const SizedBox(height: 10),
+              const Text('Termux command: jarvis-start\nLocal data stays in Termux SQLite. The API listens only on this phone.', style: TextStyle(color: Colors.white54, fontSize: 12)),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   @override
   void dispose() {
-    _commandController.dispose();
-    _baseUrlController.dispose();
-    _tokenController.dispose();
-    unawaited(_speech.cancel());
-    unawaited(_flutterTts.stop());
+    _input.dispose(); _url.dispose(); _token.dispose();
+    unawaited(_speech.cancel()); unawaited(_tts.stop());
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(assistantProvider);
-
+    final colors = Theme.of(context).colorScheme;
     return Scaffold(
+      backgroundColor: const Color(0xff0a0e14),
       appBar: AppBar(
-        title: const Text('JARVIS AI'),
-        elevation: 0,
-        backgroundColor: Colors.black,
+        backgroundColor: const Color(0xff0a0e14),
+        titleSpacing: 18,
+        title: Row(children: [
+          Container(width: 38, height: 38, decoration: BoxDecoration(
+            shape: BoxShape.circle, color: colors.primary.withOpacity(.14),
+            border: Border.all(color: colors.primary.withOpacity(.6))),
+            child: Icon(Icons.auto_awesome, color: colors.primary)),
+          const SizedBox(width: 12),
+          const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('JARVIS', style: TextStyle(fontWeight: FontWeight.w800, letterSpacing: 1.4)),
+            Text('PERSONAL AI', style: TextStyle(fontSize: 10, color: Colors.white54, letterSpacing: 1.6)),
+          ]),
+        ]),
+        actions: [IconButton(onPressed: _settings, icon: const Icon(Icons.tune), tooltip: 'Settings')],
       ),
-      backgroundColor: Colors.black,
-      body: SafeArea(
-        child: Column(
-          children: [
-            Expanded(
-              child: Stack(
-                children: [
-                  const Positioned.fill(child: ParticleOrb()),
-                  Positioned(
-                    left: 20,
-                    right: 20,
-                    top: 20,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'JARVIS Personal Assistant',
-                          style: TextStyle(
-                            color: Colors.cyanAccent,
-                            fontSize: 16,
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.all(16),
-                          decoration: BoxDecoration(
-                            color: Colors.white12,
-                            borderRadius: BorderRadius.circular(18),
-                          ),
-                          child: Text(
-                            state.status,
-                            style: const TextStyle(color: Colors.white70),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Flexible(
-              child: SingleChildScrollView(
-                child: Container(
-                  decoration: const BoxDecoration(
-                    color: Colors.white12,
-                    borderRadius: BorderRadius.only(
-                      topLeft: Radius.circular(24),
-                      topRight: Radius.circular(24),
-                    ),
-                  ),
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    children: [
-                      ExpansionTile(
-                        title: const Text(
-                          'Connection settings',
-                          style: TextStyle(color: Colors.white),
-                        ),
-                        iconColor: Colors.cyanAccent,
-                        collapsedIconColor: Colors.white70,
-                        children: [
-                          TextField(
-                            controller: _baseUrlController,
-                            keyboardType: TextInputType.url,
-                            style: const TextStyle(color: Colors.white),
-                            decoration: const InputDecoration(
-                              labelText: 'JARVIS API URL',
-                              hintText: 'https://your-deployed-api.example',
-                              labelStyle: TextStyle(color: Colors.white70),
-                            ),
-                            onSubmitted: _saveEndpoint,
-                          ),
-                          Align(
-                            alignment: Alignment.centerLeft,
-                            child: TextButton.icon(
-                              onPressed: _testConnection,
-                              icon: const Icon(Icons.wifi_tethering),
-                              label: const Text('Test API connection'),
-                            ),
-                          ),
-                          TextField(
-                            controller: _tokenController,
-                            obscureText: true,
-                            autocorrect: false,
-                            enableSuggestions: false,
-                            style: const TextStyle(color: Colors.white),
-                            decoration: InputDecoration(
-                              labelText: 'API bearer token (required)',
-                              hintText: _hasSavedToken ? 'A token is saved securely on this device' : 'Paste the token from secure pairing',
-                              labelStyle: TextStyle(color: Colors.white70),
-                            ),
-                            onChanged: ApiService.setBearerToken,
-                            onSubmitted: (_) =>
-                                unawaited(ref.read(assistantProvider.notifier).loadConversation()),
-                          ),
-                          const SizedBox(height: 8),
-                          const Align(
-                            alignment: Alignment.centerLeft,
-                            child: Text(
-                              'Use your deployed HTTPS API address. Emulator-only 10.0.2.2 will not work on a physical phone. The bearer token is stored in Android secure storage.',
-                              style: TextStyle(
-                                color: Colors.white54,
-                                fontSize: 12,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      TextField(
-                        controller: _commandController,
-                        style: const TextStyle(color: Colors.white),
-                        decoration: InputDecoration(
-                          hintText: 'Say something to JARVIS...',
-                          hintStyle: const TextStyle(color: Colors.white54),
-                          prefixIcon: const Icon(
-                            Icons.mic,
-                            color: Colors.cyanAccent,
-                          ),
-                          filled: true,
-                          fillColor: Colors.white10,
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(18),
-                            borderSide: BorderSide.none,
-                          ),
-                        ),
-                        textInputAction: TextInputAction.send,
-                        onSubmitted: (_) => _sendCommand(),
-                      ),
-                      const SizedBox(height: 16),
-                      Row(
-                        children: [
-                          Expanded(
-                            flex: 2,
-                            child: ElevatedButton.icon(
-                              icon: Icon(
-                                _isListening ? Icons.mic : Icons.mic_none,
-                              ),
-                              label: Text(
-                                _isListening ? 'Listening...' : 'Voice Input',
-                              ),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor:
-                                    _isListening ? Colors.red : Colors.cyanAccent,
-                                foregroundColor: Colors.black,
-                                padding: const EdgeInsets.symmetric(vertical: 16),
-                              ),
-                              onPressed: state.isLoading
-                                  ? null
-                                  : () {
-                                      if (_isListening) {
-                                        unawaited(_stopListening());
-                                      } else {
-                                        unawaited(_startListening());
-                                      }
-                                    },
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            flex: 3,
-                            child: ElevatedButton.icon(
-                              icon: const Icon(Icons.send),
-                              label: const Text('Send Command'),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: Colors.cyanAccent,
-                                foregroundColor: Colors.black,
-                                padding: const EdgeInsets.symmetric(vertical: 16),
-                              ),
-                              onPressed: state.isLoading ? null : _sendCommand,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 16),
-                      if (state.isLoading)
-                        const LinearProgressIndicator(
-                          color: Colors.cyanAccent,
-                        ),
-                      const SizedBox(height: 16),
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: Text(
-                          'Latest response',
-                          style: TextStyle(
-                            color: Colors.white.withOpacity(0.7),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: Colors.white10,
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        child: Text(
-                          state.response.isEmpty
-                              ? 'Awaiting command...'
-                              : state.response,
-                          style: const TextStyle(color: Colors.white),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: Text(
-                          'Session log',
-                          style: TextStyle(
-                            color: Colors.white.withOpacity(0.7),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      SizedBox(
-                        height: 120,
-                        child: ListView.builder(
-                          itemCount: state.history.length,
-                          itemBuilder: (context, index) {
-                            return Text(
-                              state.history[index],
-                              style: const TextStyle(
-                                color: Colors.white70,
-                                fontSize: 13,
-                              ),
-                            );
-                          },
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ],
+      body: SafeArea(child: Column(children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
+          child: Container(
+            width: double.infinity, padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+            decoration: BoxDecoration(color: const Color(0xff121c24), borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: colors.primary.withOpacity(.18))),
+            child: Row(children: [
+              Icon(Icons.circle, size: 9, color: state.isLoading ? Colors.orangeAccent : Colors.greenAccent),
+              const SizedBox(width: 9),
+              Expanded(child: Text(state.isLoading ? 'Thinking…' : 'ON-DEVICE MODE READY',
+                style: const TextStyle(fontSize: 11, letterSpacing: 1.1, color: Colors.white70, fontWeight: FontWeight.w600))),
+              const Text('TERMUX / LOCAL', style: TextStyle(fontSize: 9, color: Colors.white38)),
+            ]),
+          ),
         ),
-      ),
+        Expanded(child: state.history.isEmpty
+          ? Center(child: Padding(
+              padding: const EdgeInsets.all(30),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Icon(Icons.hub_outlined, size: 64, color: colors.primary.withOpacity(.7)),
+                const SizedBox(height: 18),
+                const Text('Your private AI workspace', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 8),
+                const Text('Chat, capture notes and work locally. Start Termux backend for persistent on-device service.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white54, height: 1.5)),
+              ]),
+            ))
+          : ListView.builder(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 18),
+              itemCount: state.history.length,
+              itemBuilder: (context, index) {
+                final line = state.history[index];
+                final mine = line.startsWith('You:');
+                final content = line.replaceFirst(RegExp(r'^(You|JARVIS|Error):\\s*'), '');
+                return Align(
+                  alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+                  child: Container(
+                    constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * .84),
+                    margin: const EdgeInsets.symmetric(vertical: 6),
+                    padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 12),
+                    decoration: BoxDecoration(
+                      color: mine ? const Color(0xff075e68) : const Color(0xff19222d),
+                      borderRadius: BorderRadius.only(
+                        topLeft: const Radius.circular(17), topRight: const Radius.circular(17),
+                        bottomLeft: Radius.circular(mine ? 17 : 4), bottomRight: Radius.circular(mine ? 4 : 17)),
+                    ),
+                    child: Text(content, style: const TextStyle(color: Colors.white, height: 1.4)),
+                  ),
+                );
+              },
+            )),
+        if (state.isLoading) const LinearProgressIndicator(minHeight: 2),
+        Container(
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 14),
+          decoration: const BoxDecoration(color: Color(0xff111720), border: Border(top: BorderSide(color: Colors.white10))),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            IconButton.filledTonal(onPressed: state.isLoading ? null : _voice,
+              icon: Icon(_listening ? Icons.mic : Icons.mic_none), tooltip: 'Voice input'),
+            Expanded(child: TextField(
+              controller: _input, minLines: 1, maxLines: 5,
+              style: const TextStyle(color: Colors.white),
+              textInputAction: TextInputAction.send, onSubmitted: (_) => unawaited(_send()),
+              decoration: InputDecoration(
+                hintText: 'Message JARVIS…', hintStyle: const TextStyle(color: Colors.white38),
+                filled: true, fillColor: const Color(0xff202a36),
+                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(22), borderSide: BorderSide.none),
+              ),
+            )),
+            const SizedBox(width: 8),
+            IconButton.filled(onPressed: state.isLoading ? null : () => unawaited(_send()),
+              icon: const Icon(Icons.arrow_upward_rounded), tooltip: 'Send'),
+          ]),
+        ),
+      ])),
     );
   }
 }
