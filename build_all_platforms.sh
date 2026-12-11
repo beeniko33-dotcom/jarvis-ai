@@ -21,7 +21,7 @@ echo "Building all platforms..."
 # Android APK
 echo ""
 echo "📱 Building Android APK..."
-cd /workspaces/jarvis-ai/JarvisAppFlutter
+cd "$(dirname "$0")/JarvisAppFlutter"
 flutter pub get
 flutter build apk --release --split-per-abi 2>&1 | head -20
 echo "✅ Android APK ready: build/app/outputs/flutter-apk/"
