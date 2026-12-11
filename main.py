@@ -84,9 +84,9 @@ class SelfAwareAgent:
         cmd_lower = cmd.lower()
         
         # Fail closed for tools that have no authenticated connector or approval workflow.
-        if any(term in cmd_lower for term in ("hacking", "recon", "exploit", "nmap", "msf", "nikto", "whois")):
+        if any(term in cmd_lower for term in ("hacking", "recon", "exploit", "nmap", "msf", "nikto", "whois", "sqlmap", "hydra", "john", "masscan", "theharvester")):
             return "Security-tool execution is disabled. No command was executed."
-        if any(kw in cmd_lower for kw in ["forex", "trade", "trading", "eurusd", "gbpusd", "usdjpy", "gold", "device", "execute", "learn ", "control ", "lights", "thermostat", "tv", "lock"]):
+        if any(kw in cmd_lower for kw in ["forex", "trade", "trading", "eurusd", "gbpusd", "usdjpy", "gold", "device", "execute", "learn ", "remember", "control ", "lights", "thermostat", "tv", "lock"]):
             response = self.brain.process_command(cmd)
         elif "time" in cmd_lower or "clock" in cmd_lower:
             response = f"The current time is {datetime.now().strftime('%I:%M %p')}."
