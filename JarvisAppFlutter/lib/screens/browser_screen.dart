@@ -64,9 +64,29 @@ class _BrowserScreenState extends State<BrowserScreen> {
     await _web.loadRequest(uri);
   }
 
-  Future<void> _sendPageToJarvis() async {\n    try {\n      final raw = await _web.runJavaScriptReturningResult(\n        'JSON.stringify({title: document.title, url: location.href, text: (document.body?.innerText || document.documentElement?.innerText || "").slice(0, 10000)})',\n      );\n      final decoded = raw is String ? raw : raw.toString();
+  Future<void> _sendPageToJarvis() async {
+    try {
+      final raw = await _web.runJavaScriptReturningResult(
+        'JSON.stringify({title: document.title, url: location.href, text: (document.body?.innerText || document.documentElement?.innerText || "").slice(0, 10000)})',
+      );
+      final decoded = raw is String ? raw : raw.toString();
       final page = Map<String, dynamic>.from(jsonDecode(decoded) as Map);
-      if (!mounted) return;\n      Navigator.of(context).pop({\n        'title': page['title']?.toString() ?? 'Web page',\n        'url': page['url']?.toString() ?? '',\n        'text': page['text']?.toString() ?? '',\n      });\n    } catch (_) {\n      if (mounted) ScaffoldMessenger.of(context).showSnackBar(\n        const SnackBar(content: Text('Could not extract page text. Try a normal article page.')),\n      );\n    }\n  }\n\n  Future<void> _refreshNavigation() async {
+      if (!mounted) return;
+      Navigator.of(context).pop({
+        'title': page['title']?.toString() ?? 'Web page',
+        'url': page['url']?.toString() ?? '',
+        'text': page['text']?.toString() ?? '',
+      });
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not extract page text. Try a normal article page.')),
+        );
+      }
+    }
+  }
+
+  Future<void> _refreshNavigation() async {
     final back = await _web.canGoBack();
     final forward = await _web.canGoForward();
     if (mounted) setState(() { _canBack = back; _canForward = forward; });
