@@ -40,6 +40,8 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+      - name: Bootstrap native Flutter scaffolding
+        run: bash bootstrap_mobile.sh
       - name: Install Flutter dependencies
         working-directory: JarvisAppFlutter
         run: flutter pub get
