@@ -24,6 +24,8 @@ jarvis_knowledge_base*
 jarvis_optimization.log
 *.sqlite
 *.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
 *.db
 
 # Node / Electron
