@@ -1,27 +1,44 @@
-import chromadb
-from chromadb.utils import embedding_functions
-import os
 import uuid
 from datetime import datetime
+
+import chromadb
+from chromadb.utils import embedding_functions
+
 
 class VectorMemory:
     def __init__(self, persist_dir="./chroma_db"):
         self.client = chromadb.PersistentClient(path=persist_dir)
         self.embedding_fn = embedding_functions.DefaultEmbeddingFunction()
-        self.collection = self.client.get_or_create_collection("jarvis_memory")
+        self.collection = self.client.get_or_create_collection(
+            "jarvis_memory",
+            embedding_function=self.embedding_fn,
+        )
 
     def add(self, text: str, metadata=None):
         if metadata is None:
-            metadata = {"timestamp": datetime.now().isoformat()}
+            metadata = {}
+        elif isinstance(metadata, str):
+            metadata = {"note": metadata}
+        elif not isinstance(metadata, dict):
+            raise TypeError("metadata must be a dictionary, string, or None")
+
+        safe_metadata = dict(metadata)
+        safe_metadata.setdefault("timestamp", datetime.now().astimezone().isoformat())
         self.collection.add(
             documents=[text],
-            metadatas=[metadata],
-            ids=[str(uuid.uuid4())]
+            metadatas=[safe_metadata],
+            ids=[str(uuid.uuid4())],
         )
 
     def query(self, query_text: str, n_results=5):
+        if not query_text.strip():
+            return []
+        available = self.collection.count()
+        if available <= 0:
+            return []
+        result_count = max(1, min(int(n_results), available))
         results = self.collection.query(
             query_texts=[query_text],
-            n_results=n_results
+            n_results=result_count,
         )
-        return results.get('documents', [[]])[0]
+        return results.get("documents", [[]])[0]
