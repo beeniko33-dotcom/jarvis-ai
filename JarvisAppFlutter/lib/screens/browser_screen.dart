@@ -22,7 +22,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
         ? widget.initialAddress!.trim()
         : 'https://www.google.com';
     _address.text = initial;
-    final initialUri = initial.contains(RegExp(r'\\s'))
+    final initialUri = initial.contains(RegExp(r'\s'))
         ? Uri.https('www.google.com', '/search', {'q': initial})
         : Uri.tryParse(initial.startsWith('http://') || initial.startsWith('https://') ? initial : 'https://$initial') ?? Uri.parse('https://www.google.com');
     _web = WebViewController()
