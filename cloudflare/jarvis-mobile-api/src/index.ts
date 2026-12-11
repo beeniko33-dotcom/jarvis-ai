@@ -173,7 +173,9 @@ export default {
     const url = new URL(request.url);
     const origin = request.headers.get("Origin") || env.ALLOWED_ORIGIN || "*";
 
-    if (url.pathname === "/pair") return pair(request, env, origin);\n\n    if (request.method === "GET" && url.pathname === "/healthz") {
+    if (url.pathname === "/pair") return pair(request, env, origin);
+
+    if (request.method === "GET" && url.pathname === "/healthz") {
       return json({ status: "ok", service: "jarvis-api", runtime: "cloudflare-workers" }, 200, origin);
     }
     if (request.method === "GET" && url.pathname === "/diagnostic") {
