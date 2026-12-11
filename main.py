@@ -97,7 +97,12 @@ class SelfAwareAgent:
 
     def process_command(self, cmd):
         context = self.memory.get_context()
-        vector_context = "\n".join(self.vector_memory.query(cmd))
+        vector_context = ""
+        if self.vector_memory is not None:
+            try:
+                vector_context = "\n".join(self.vector_memory.query(cmd))
+            except Exception as exc:
+                self.optimizer.log_error(exc)
         full_prompt = f"Context:\n{context}\nVector Recall:\n{vector_context}\nUser: {cmd}\nRespond as a helpful JARVIS assistant:"
 
         cmd_lower = cmd.lower()
@@ -152,7 +157,11 @@ class SelfAwareAgent:
         self.memory.add(cmd, response)
         if self.vector_memory is not None:
             try:
+                if self.vector_memory is not None:
+            try:
                 self.vector_memory.add(f"User: {cmd} | Jarvis: {response}")
+            except Exception as exc:
+                self.optimizer.log_error(exc)
             except Exception as exc:
                 self.optimizer.log_error(exc)
         self.self_reflect(cmd, response)
