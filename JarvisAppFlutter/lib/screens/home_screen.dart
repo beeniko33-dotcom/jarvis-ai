@@ -8,6 +8,7 @@ import '../services/api_service.dart';
 import 'browser_screen.dart';
 import 'content_studio_screen.dart';
 import 'optimizer_screen.dart';
+import 'niko_ai_screen.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -235,6 +236,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           IconButton(onPressed: _openBrowser, icon: const Icon(Icons.public), tooltip: 'Browser'),
           IconButton(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ContentStudioScreen())), icon: const Icon(Icons.edit_note), tooltip: 'Content Studio'),
           IconButton(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const OptimizerScreen())), icon: const Icon(Icons.speed), tooltip: 'Optimizer'),
+          IconButton(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NikoAiScreen())), icon: const Icon(Icons.hub_outlined), tooltip: 'Niko AI workspace'),
           IconButton(onPressed: _settings, icon: const Icon(Icons.tune), tooltip: 'Settings'),
         ],
       ),
