@@ -79,7 +79,7 @@ async def add_security_headers(request, call_next):
     response.headers.setdefault("X-Frame-Options", "DENY")
     response.headers.setdefault("Referrer-Policy", "no-referrer")
     response.headers.setdefault("Permissions-Policy", "microphone=()")
-    if request.url.path in {"/command", "/diagnostic", "/brain-stats", "/healthz"}:
+    if request.url.path in {"/command", "/diagnostic", "/brain-stats", "/conversation", "/healthz"}:
         response.headers["Cache-Control"] = "no-store"
     if request.url.path == "/":
         response.headers["Content-Security-Policy"] = (
@@ -155,6 +155,8 @@ def _safe_runtime_status() -> dict:
         "runtime_error": _agent_error,
         "memory": "available" if getattr(agent, "vector_memory", None) is not None else "unavailable",
         "memory_error": getattr(agent, "memory_error", None),
+        "conversation_memory": "available" if getattr(agent, "conversation_store", None) is not None else "unavailable",
+        "conversation_error": getattr(agent, "conversation_error", None),
         "authentication_configured": bool(_api_token()),
         "environment": "production" if _is_production() else "development",
         "finance": "disabled_until_verified_market_data",
@@ -223,6 +225,18 @@ def brain_stats(_: None = Depends(_require_auth)):
         return {"status": "available", "stats": brain.get_stats()}
     except Exception as exc:
         return {"status": "unavailable", "reason": type(exc).__name__}
+
+
+@app.get("/conversation")
+def get_conversation(_: None = Depends(_require_auth)):
+    agent = _ensure_agent()
+    getter = getattr(agent, "get_conversation", None)
+    if not callable(getter):
+        return {"messages": []}
+    try:
+        return {"messages": getter(limit=50)}
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="Conversation history is unavailable") from exc
 
 
 @app.websocket("/ws")
