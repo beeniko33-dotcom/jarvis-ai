@@ -1,5 +1,7 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 class ContentStudioScreen extends StatefulWidget {
   const ContentStudioScreen({super.key});
@@ -13,6 +15,8 @@ class _ContentStudioScreenState extends State<ContentStudioScreen> {
   final _audience = TextEditingController();
   final _details = TextEditingController();
   final _output = TextEditingController();
+  static const _storage = FlutterSecureStorage();
+  static const _draftsKey = 'jarvis_content_drafts_v1';
   String _type = _types.first;
   String _tone = 'Clear and engaging';
 
@@ -48,6 +52,73 @@ class _ContentStudioScreenState extends State<ContentStudioScreen> {
     }
   }
 
+  Future<List<Map<String, dynamic>>> _readDrafts() async {
+    try {
+      final raw = await _storage.read(key: _draftsKey);
+      if (raw == null) return [];
+      return (jsonDecode(raw) as List<dynamic>)
+          .whereType<Map>()
+          .map((row) => Map<String, dynamic>.from(row))
+          .toList();
+    } catch (_) { return []; }
+  }
+
+  Future<void> _saveDraft() async {
+    if (_output.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Build a draft before saving.')));
+      return;
+    }
+    final rows = await _readDrafts();
+    rows.insert(0, {'title': _topic.text.trim(), 'type': _type, 'content': _output.text, 'saved_at': DateTime.now().toIso8601String()});
+    final bounded = rows.take(50).toList();
+    await _storage.write(key: _draftsKey, value: jsonEncode(bounded));
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Draft saved securely on this device.')));
+  }
+
+  Future<void> _showSavedDrafts() async {
+    final rows = await _readDrafts();
+    if (!mounted) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheetContext) => SafeArea(
+        child: SizedBox(
+          height: MediaQuery.of(sheetContext).size.height * 0.7,
+          child: rows.isEmpty
+              ? const Center(child: Text('No saved drafts yet.'))
+              : ListView.builder(
+                  itemCount: rows.length,
+                  itemBuilder: (context, index) {
+                    final row = rows[index];
+                    return ListTile(
+                      title: Text(row['title']?.toString() ?? 'Untitled'),
+                      subtitle: Text(row['type']?.toString() ?? 'Draft'),
+                      onTap: () {
+                        setState(() {
+                          _topic.text = row['title']?.toString() ?? '';
+                          _type = _types.contains(row['type']) ? row['type'] as String : _types.first;
+                          _output.text = row['content']?.toString() ?? '';
+                        });
+                        Navigator.pop(sheetContext);
+                      },
+                      trailing: IconButton(
+                        tooltip: 'Delete draft',
+                        icon: const Icon(Icons.delete_outline),
+                        onPressed: () async {
+                          rows.removeAt(index);
+                          await _storage.write(key: _draftsKey, value: jsonEncode(rows));
+                          if (mounted) Navigator.pop(sheetContext);
+                          if (mounted) _showSavedDrafts();
+                        },
+                      ),
+                    );
+                  },
+                ),
+        ),
+      ),
+    );
+  }
+
   void _generate() {
     if (_topic.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Enter a topic or project first.')));
@@ -63,6 +134,7 @@ class _ContentStudioScreenState extends State<ContentStudioScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Content Studio'), actions: [
+        IconButton(tooltip: 'Saved drafts', onPressed: _showSavedDrafts, icon: const Icon(Icons.folder_open)),
         IconButton(tooltip: 'Copy draft', onPressed: _output.text.isEmpty ? null : () => Clipboard.setData(ClipboardData(text: _output.text)), icon: const Icon(Icons.copy)),
       ]),
       body: ListView(padding: const EdgeInsets.all(16), children: [
@@ -87,7 +159,10 @@ class _ContentStudioScreenState extends State<ContentStudioScreen> {
           const SizedBox(height: 8),
           TextField(controller: _output, minLines: 12, maxLines: null, decoration: const InputDecoration(border: OutlineInputBorder(), alignLabelWithHint: true)),
           const SizedBox(height: 10),
-          OutlinedButton.icon(onPressed: () => Clipboard.setData(ClipboardData(text: _output.text)), icon: const Icon(Icons.copy), label: const Text('Copy draft')),
+          Wrap(spacing: 10, children: [
+            OutlinedButton.icon(onPressed: _saveDraft, icon: const Icon(Icons.save_outlined), label: const Text('Save draft')),
+            OutlinedButton.icon(onPressed: () => Clipboard.setData(ClipboardData(text: _output.text)), icon: const Icon(Icons.copy), label: const Text('Copy draft')),
+          ]),
         ],
       ]),
     );
