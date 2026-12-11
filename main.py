@@ -160,11 +160,7 @@ class SelfAwareAgent:
         self.memory.add(cmd, response)
         if self.vector_memory is not None:
             try:
-                if self.vector_memory is not None:
-            try:
                 self.vector_memory.add(f"User: {cmd} | Jarvis: {response}")
-            except Exception as exc:
-                self.optimizer.log_error(exc)
             except Exception as exc:
                 self.optimizer.log_error(exc)
         self.self_reflect(cmd, response)
