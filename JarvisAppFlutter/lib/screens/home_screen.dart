@@ -51,9 +51,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   Future<void> _voice() async {
     try {
-      if (!_speechReady) {
-        _speechReady = await _speech.initialize();
-      }
+      if (!_speechReady) _speechReady = await _speech.initialize();
       if (!_speechReady) {
         _notice('Speech recognition is unavailable. You can still type.');
         return;
@@ -76,11 +74,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             text: result.recognizedWords,
             selection: TextSelection.collapsed(offset: result.recognizedWords.length),
           );
+          if (result.finalResult) setState(() => _listening = false);
         },
       );
     } catch (_) {
       if (mounted) setState(() => _listening = false);
-      _notice('Voice input could not start.');
+      _notice('Voice input could not start. Typing remains available.');
     }
   }
 
@@ -103,12 +102,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             children: [
               const Text('Connection & privacy', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
               const SizedBox(height: 8),
-              const Text('Standalone mode runs on this phone through Termux. Cloud AI is optional.', style: TextStyle(color: Colors.white70)),
+              const Text('The on-device backend starts automatically with this app. A remote HTTPS AI server is optional.', style: TextStyle(color: Colors.white70)),
               const SizedBox(height: 16),
               TextField(
                 controller: _url,
                 style: const TextStyle(color: Colors.white),
-                decoration: const InputDecoration(labelText: 'Local API address', hintText: 'http://127.0.0.1:8765'),
+                decoration: const InputDecoration(labelText: 'API address', hintText: 'http://127.0.0.1:8765'),
               ),
               const SizedBox(height: 10),
               TextField(
@@ -117,7 +116,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 autocorrect: false,
                 enableSuggestions: false,
                 style: const TextStyle(color: Colors.white),
-                decoration: InputDecoration(labelText: 'Local API token', hintText: _hasToken ? 'Token saved securely' : 'Paste token from Termux'),
+                decoration: InputDecoration(labelText: 'Remote API token (optional)', hintText: _hasToken ? 'Token saved securely' : 'Only needed for remote API'),
                 onChanged: ApiService.setBearerToken,
               ),
               const SizedBox(height: 14),
@@ -130,14 +129,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       if (mounted) _notice(msg);
                     } catch (e) { if (mounted) _notice(e.toString().replaceFirst('Exception: ', '')); }
                   },
-                  child: const Text('Test local backend'),
+                  child: const Text('Test backend'),
                 ),
                 FilledButton(
                   onPressed: () {
                     try {
                       ApiService.setBaseUrl(_url.text);
                       Navigator.pop(sheetContext);
-                      _notice('Local backend settings saved.');
+                      _notice('Connection settings saved.');
                       unawaited(ref.read(assistantProvider.notifier).loadConversation());
                     } catch (e) { _notice(e.toString()); }
                   },
@@ -145,7 +144,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 ),
               ]),
               const SizedBox(height: 10),
-              const Text('Termux command: jarvis-start\nLocal data stays in Termux SQLite. The API listens only on this phone.', style: TextStyle(color: Colors.white54, fontSize: 12)),
+              const Text('Standalone mode uses the backend bundled inside this APK. Termux is optional for advanced Linux tools or a separately installed local model.', style: TextStyle(color: Colors.white54, fontSize: 12)),
             ],
           ),
         ),
@@ -192,9 +191,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             child: Row(children: [
               Icon(Icons.circle, size: 9, color: state.isLoading ? Colors.orangeAccent : Colors.greenAccent),
               const SizedBox(width: 9),
-              Expanded(child: Text(state.isLoading ? 'Thinking…' : 'ON-DEVICE MODE READY',
+              Expanded(child: Text(state.isLoading ? 'Thinking…' : 'LOCAL BACKEND · READY',
                 style: const TextStyle(fontSize: 11, letterSpacing: 1.1, color: Colors.white70, fontWeight: FontWeight.w600))),
-              const Text('TERMUX / LOCAL', style: TextStyle(fontSize: 9, color: Colors.white38)),
+              const Text('ON DEVICE', style: TextStyle(fontSize: 9, color: Colors.white38)),
             ]),
           ),
         ),
@@ -206,7 +205,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 const SizedBox(height: 18),
                 const Text('Your private AI workspace', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w700)),
                 const SizedBox(height: 8),
-                const Text('Chat, capture notes and work locally. Start Termux backend for persistent on-device service.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white54, height: 1.5)),
+                const Text('Your local backend starts when you open JARVIS. Chat, save private notes, calculate and use voice input. Advanced AI models can be connected separately.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white54, height: 1.5)),
               ]),
             ))
           : ListView.builder(
