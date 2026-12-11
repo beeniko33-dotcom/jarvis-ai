@@ -29,18 +29,36 @@ bash bootstrap_mobile.sh
 
 This replaces only the generated `android/` and `ios/` directories after preserving their current contents in the git-ignored `JarvisAppFlutter/.native-scaffold-backup/` folder. It does not modify Dart source. It also configures microphone/speech disclosures and permits cleartext HTTP only for local emulator/loopback hosts; production endpoints must use HTTPS.
 
-## 3. Build Android
+## 3. Build one universal Android APK
+
+From the repository root:
 
 ```bash
 cd JarvisAppFlutter
 flutter pub get
-flutter build apk --release --split-per-abi
+flutter analyze --no-fatal-infos
+flutter build apk --release
 ```
 
-Install the ARM64 APK with:
+The universal output is:
+
+`build/app/outputs/flutter-apk/app-release.apk`
+
+It includes supported Android ABIs in one installer, avoiding the previous ARM64-only split package.
+
+For a local QA build, the Gradle release variant is signed with the local debug keystore so Android can install it. This is **not a production signing identity**. CI QA signatures may change between builds. If Android reports an update/signature conflict, uninstall the older JARVIS app first (this removes its local app data), then install the new APK. For a public release or seamless upgrades, configure a stable owner-controlled upload keystore in protected CI secrets; never commit the keystore or passwords.
+
+Install from ADB:
 
 ```bash
-adb install build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+adb install -r build/app/outputs/flutter-apk/app-release.apk
+```
+
+If installation still fails, capture the exact Android error. With USB debugging enabled, run:
+
+```bash
+adb install -r build/app/outputs/flutter-apk/app-release.apk
+adb logcat -d -t 500 | grep -iE 'PackageManager|INSTALL_FAILED|signature|parse'
 ```
 
 ## 4. Build iOS (macOS only)
