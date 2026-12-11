@@ -16,10 +16,15 @@ function createWindow() {
   });
 
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-  win.webContents.on('will-navigate', (event, url) => {
-    if (!url.startsWith('file://')) event.preventDefault();
-  });
   const webUrl = process.env.JARVIS_WEB_URL || 'http://127.0.0.1:8000/';
+  const allowedOrigin = new URL(webUrl).origin;
+  win.webContents.on('will-navigate', (event, url) => {
+    try {
+      if (new URL(url).origin !== allowedOrigin) event.preventDefault();
+    } catch (_) {
+      event.preventDefault();
+    }
+  });
   win.loadURL(webUrl);
 }
 
