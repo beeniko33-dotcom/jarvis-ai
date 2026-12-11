@@ -179,14 +179,6 @@ async def receive_command(payload: CommandRequest, _: None = Depends(_require_au
     if not command:
         raise HTTPException(status_code=422, detail="Command cannot be empty.")
 
-    # Never represent unimplemented integrations as live capabilities.
-    if any(term in lowered for term in ("forex", "trade", "trading", "eurusd", "gbpusd", "usdjpy", "gold")):
-        return {"response": "Forex intelligence is disabled until a verified market-data provider and tested paper-trading boundary are configured. No signal or trade was generated."}
-    if any(term in lowered for term in ("device", "control", "execute", "lights", "thermostat", "lock", "tv")):
-        return {"response": "Device automation is disabled until an authenticated device connector and explicit approval workflow are configured. No action was taken."}
-    if any(term in lowered for term in ("nmap", "msf", "exploit", "nikto", "hacking", "whois", "sqlmap", "hydra", "john", "masscan", "theharvester", "metasploit")):
-        return {"response": "Security-tool execution is disabled in the API bridge. No command was executed."}
-
     agent = _ensure_agent()
     try:
         response = await run_in_threadpool(agent.process_command, command)
