@@ -119,5 +119,5 @@ class AdvancedBrain:
             "device_control_status": "disabled_until_approved_connector",
             "security_tool_execution": "disabled",
             "autonomous_learning": False,
-            "llm_provider": "ollama" if ollama is not None else "unavailable",
+            "llm_client": "ollama_package_installed" if ollama is not None else "not_installed",
         }
