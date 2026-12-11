@@ -130,7 +130,7 @@ class NikoAiService {
   }
 
   Future<bool> checkFreeProvider() async {
-    final response = await _client
+    var response = await _client
         .get(
           _uri('/functions/v1/niko-api/v1/ai/providers'),
           headers: _headers,
@@ -138,7 +138,12 @@ class NikoAiService {
         .timeout(const Duration(seconds: 15));
     if (response.statusCode == 401 && _refreshToken.isNotEmpty) {
       await _refreshSession();
-      return checkFreeProvider();
+      response = await _client
+          .get(
+            _uri('/functions/v1/niko-api/v1/ai/providers'),
+            headers: _headers,
+          )
+          .timeout(const Duration(seconds: 15));
     }
     final body = _decodeBody(response.body);
     if (response.statusCode != 200) {
