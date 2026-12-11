@@ -7,6 +7,7 @@ set -e
 echo "Building JARVIS Android APK..."
 
 ROOT_DIR="$(cd "$(dirname "$0")" && pwd)"
+bash "$ROOT_DIR/bootstrap_mobile.sh"
 cd "$ROOT_DIR/JarvisAppFlutter"
 
 echo "1. Getting dependencies..."
