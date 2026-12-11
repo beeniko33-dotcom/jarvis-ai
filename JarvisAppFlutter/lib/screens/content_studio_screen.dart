@@ -4,7 +4,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 class ContentStudioScreen extends StatefulWidget {
-  const ContentStudioScreen({super.key});
+  final String? initialPrompt;
+  const ContentStudioScreen({super.key, this.initialPrompt});
   @override
   State<ContentStudioScreen> createState() => _ContentStudioScreenState();
 }
@@ -19,6 +20,33 @@ class _ContentStudioScreenState extends State<ContentStudioScreen> {
   static const _draftsKey = 'jarvis_content_drafts_v1';
   String _type = _types.first;
   String _tone = 'Clear and engaging';
+
+  @override
+  void initState() {
+    super.initState();
+    final prompt = widget.initialPrompt?.trim() ?? '';
+    if (prompt.isNotEmpty) {
+      final lower = prompt.toLowerCase();
+      if (lower.contains('email')) _type = 'Email';
+      else if (lower.contains('blog') || lower.contains('article')) _type = 'Blog article';
+      else if (lower.contains('video script') || lower.contains('youtube')) _type = 'Video script';
+      else if (lower.contains('product description')) _type = 'Product description';
+      else if (lower.contains('seo')) _type = 'SEO outline';
+      else if (lower.contains('podcast')) _type = 'Podcast outline';
+      else if (lower.contains('lesson plan') || lower.contains('teach')) _type = 'Lesson plan';
+      else if (lower.contains('image prompt') || lower.contains('picture prompt')) _type = 'Image prompt';
+      else if (lower.contains('video prompt')) _type = 'Video-generation prompt';
+      else if (lower.contains('code spec') || lower.contains('specification')) _type = 'Code specification';
+      else _type = 'Social post';
+      _topic.text = prompt
+          .replaceFirst(RegExp(r'^(please\\s+)?(create|write|draft|make|generate|build)\\s+(me\\s+)?', caseSensitive: false), '')
+          .trim();
+      if (_topic.text.isEmpty) _topic.text = prompt;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _generate();
+      });
+    }
+  }
 
   String _buildDraft() {
     final topic = _topic.text.trim();
@@ -136,6 +164,7 @@ class _ContentStudioScreenState extends State<ContentStudioScreen> {
       appBar: AppBar(title: const Text('Content Studio'), actions: [
         IconButton(tooltip: 'Saved drafts', onPressed: _showSavedDrafts, icon: const Icon(Icons.folder_open)),
         IconButton(tooltip: 'Copy draft', onPressed: _output.text.isEmpty ? null : () => Clipboard.setData(ClipboardData(text: _output.text)), icon: const Icon(Icons.copy)),
+        IconButton(tooltip: 'Use draft in JARVIS chat', onPressed: _output.text.isEmpty ? null : () => Navigator.of(context).pop(_output.text), icon: const Icon(Icons.send)),
       ]),
       body: ListView(padding: const EdgeInsets.all(16), children: [
         const Text('Create a structured first draft', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
@@ -162,6 +191,7 @@ class _ContentStudioScreenState extends State<ContentStudioScreen> {
           Wrap(spacing: 10, children: [
             OutlinedButton.icon(onPressed: _saveDraft, icon: const Icon(Icons.save_outlined), label: const Text('Save draft')),
             OutlinedButton.icon(onPressed: () => Clipboard.setData(ClipboardData(text: _output.text)), icon: const Icon(Icons.copy), label: const Text('Copy draft')),
+            OutlinedButton.icon(onPressed: () => Navigator.of(context).pop(_output.text), icon: const Icon(Icons.send), label: const Text('Use in chat')),
           ]),
         ],
       ]),
