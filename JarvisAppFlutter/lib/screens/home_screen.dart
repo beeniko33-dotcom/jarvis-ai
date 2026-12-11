@@ -32,9 +32,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   void initState() {
     super.initState();
     unawaited(_initTts());
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) ref.read(assistantProvider.notifier).loadConversation();
-    });
+    unawaited(_restoreCredentialsAndConversation());
+  }
+
+  Future<void> _restoreCredentialsAndConversation() async {
+    try {
+      await ApiService.restoreBearerToken();
+      if (mounted) await ref.read(assistantProvider.notifier).loadConversation();
+    } catch (_) {
+      // A missing secure-storage entry is normal on first launch.
+    }
   }
 
   Future<void> _initTts() async {
@@ -271,7 +278,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           const Align(
                             alignment: Alignment.centerLeft,
                             child: Text(
-                              'Use your deployed HTTPS API address. Emulator-only 10.0.2.2 will not work on a physical phone. The token stays in memory for this app session only.',
+                              'Use your deployed HTTPS API address. Emulator-only 10.0.2.2 will not work on a physical phone. The bearer token is stored in Android secure storage.',
                               style: TextStyle(
                                 color: Colors.white54,
                                 fontSize: 12,
