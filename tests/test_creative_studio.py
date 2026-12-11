@@ -69,6 +69,13 @@ def test_video_brief_is_queued_not_falsely_submitted(creative_client):
     assert body["status"] == "awaiting_owner_approval"
     assert body["execution"] == "not_submitted"
     assert creative_client.get("/creative/video-jobs").json()["jobs"][0]["job_id"] == body["job_id"]
+    approved = creative_client.post(f"/creative/video-jobs/{body['job_id']}/approve")
+    assert approved.status_code == 200
+    assert approved.json()["status"] == "approved_waiting_provider"
+    assert approved.json()["execution"] == "not_submitted"
+    cancelled = creative_client.post(f"/creative/video-jobs/{body['job_id']}/cancel")
+    assert cancelled.status_code == 200
+    assert cancelled.json()["status"] == "cancelled"
 
 
 @pytest.mark.parametrize("url", ["http://example.com/a.glb", "file:///etc/passwd", "https://user:pass@example.com/a.glb"])
