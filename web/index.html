@@ -16,7 +16,8 @@
         .user { color: #fff; }
         .jarvis { color: #00ffcc; }
         #input-area { position: absolute; bottom: 80px; left: 20px; right: 20px; display: flex; gap: 10px; }
-        #cmd { flex: 1; padding: 10px; background: rgba(0,255,204,0.1); border: 1px solid #00ffcc; color: #fff; border-radius: 3px; font-family: inherit; }
+        #cmd { flex: 1; min-width: 120px; padding: 10px; background: rgba(0,255,204,0.1); border: 1px solid #00ffcc; color: #fff; border-radius: 3px; font-family: inherit; }
+        #api-token { width: 180px; max-width: 28vw; padding: 10px; background: rgba(0,255,204,0.06); border: 1px solid #557; color: #fff; border-radius: 3px; font-family: inherit; }
         #send { padding: 10px 20px; background: #00ffcc; color: #000; border: none; border-radius: 3px; cursor: pointer; font-weight: bold; font-family: inherit; }
         #status { position: absolute; bottom: 20px; left: 20px; font-size: 0.8em; color: #00ffcc; }
     </style>
@@ -25,10 +26,11 @@
     <div id="hud">
         <h1>JARVIS</h1>
         <div id="diagnostics">Initializing...</div>
-        <div id="features">Forex: Active | Devices: Ready | Learning: On</div>
+        <div id="features">Finance: Disabled until verified data | Devices: Approval required | Memory: Local runtime</div>
     </div>
     <div id="chat"></div>
     <div id="input-area">
+        <input id="api-token" type="password" placeholder="API token (production)" autocomplete="off" aria-label="API token"/>
         <input id="cmd" placeholder="Type your command..." autocomplete="off"/>
         <button id="send">SEND</button>
     </div>
@@ -98,6 +100,23 @@
             chat.scrollTop = chat.scrollHeight;
         }
 
+        async function loadConversation() {
+            const token = document.getElementById('api-token').value.trim();
+            const headers = token ? { Authorization: 'Bearer ' + token } : {};
+            try {
+                const response = await fetch('/conversation', { headers });
+                if (!response.ok) return;
+                const data = await response.json();
+                chat.replaceChildren();
+                for (const message of (data.messages || [])) {
+                    if (message.role !== 'user' && message.role !== 'assistant') continue;
+                    addMessage(message.content || '', message.role === 'user');
+                }
+            } catch (_) {
+                // Conversation history is optional; command input remains usable.
+            }
+        }
+
         async function sendCommand() {
             const cmd = cmdInput.value.trim();
             if (!cmd) return;
@@ -105,15 +124,19 @@
             cmdInput.value = '';
             sendBtn.disabled = true;
             try {
+                const token = document.getElementById('api-token').value.trim();
+                const headers = { 'Content-Type': 'application/json' };
+                if (token) headers.Authorization = 'Bearer ' + token;
                 const res = await fetch('/command', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers,
                     body: JSON.stringify({ command: cmd })
                 });
                 const data = await res.json();
+                if (!res.ok) throw new Error(data.detail || 'Request failed (' + res.status + ')');
                 addMessage(data.response, false);
             } catch (e) {
-                addMessage('Connection error', false);
+                addMessage(e.message || 'Connection error', false);
             }
             sendBtn.disabled = false;
         }
@@ -124,22 +147,53 @@
         });
 
         const wsProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-        const ws = new WebSocket(`${wsProtocol}//${window.location.host}/ws`);
-        
-        ws.onopen = () => { status.textContent = 'System Online • WebSocket: Connected'; };
-        ws.onmessage = (event) => { addMessage('HUD: ' + event.data, false); };
-        ws.onclose = () => { 
-            status.textContent = 'System Online • WebSocket: Reconnecting...';
-            setTimeout(() => {
-                const ws2 = new WebSocket(`${wsProtocol}//${window.location.host}/ws`);
-                ws2.onopen = () => { status.textContent = 'System Online • WebSocket: Connected'; };
-                ws2.onmessage = (event) => { addMessage('HUD: ' + event.data, false); };
-            }, 2000);
-        };
 
-        setInterval(() => {
-            document.getElementById('diagnostics').innerHTML = `CPU: ${(Math.random()*100).toFixed(0)}% | RAM: ${(Math.random()*100).toFixed(0)}% | Time: ${new Date().toLocaleTimeString()}`;
-        }, 2000);
+        function connectWebSocket() {
+            const protocols = ['jarvis'];
+            const token = document.getElementById('api-token').value.trim();
+            if (token) protocols.push('bearer.' + token);
+            const ws = new WebSocket(`${wsProtocol}//${window.location.host}/ws`, protocols);
+            ws.onopen = () => { status.textContent = 'System Online • Private WebSocket: Connected'; };
+            ws.onmessage = (event) => { addMessage('HUD: ' + event.data, false); };
+            ws.onclose = () => {
+                status.textContent = 'WebSocket disconnected. Reconnecting...';
+                setTimeout(connectWebSocket, 3000);
+            };
+            ws.onerror = () => { status.textContent = 'WebSocket connection unavailable'; };
+        }
+        connectWebSocket();
+        document.getElementById('api-token').addEventListener('change', loadConversation);
+        loadConversation();
+
+        async function refreshDiagnostics() {
+            const diagnostics = document.getElementById('diagnostics');
+            const token = document.getElementById('api-token').value.trim();
+            const headers = token ? { Authorization: 'Bearer ' + token } : {};
+            try {
+                const response = await fetch('/diagnostic', { headers });
+                if (!response.ok) {
+                    diagnostics.textContent = response.status === 401
+                        ? 'Diagnostics locked — enter API token'
+                        : 'Diagnostics unavailable (' + response.status + ')';
+                    return;
+                }
+                const data = await response.json();
+                const d = data.diagnostics || {};
+                const pct = (value) => value === null || value === undefined ? 'n/a' : value + '%';
+                diagnostics.textContent = 'CPU: ' + pct(d.cpu_percent) +
+                    ' | RAM: ' + pct(d.memory_percent) +
+                    ' | Disk: ' + pct(d.disk_percent) +
+                    ' | Runtime: ' + data.components.runtime +
+                    ' | Conversation: ' + (data.components.conversation_memory || 'unknown') +
+                    ' | Vector memory: ' + (data.components.memory || 'unknown');
+                status.textContent = 'JARVIS ' + data.status.toUpperCase() +
+                    ' • WebSocket: ' + (status.textContent.includes('Connected') ? 'Connected' : 'Connecting');
+            } catch (_) {
+                diagnostics.textContent = 'Diagnostics unavailable';
+            }
+        }
+        refreshDiagnostics();
+        setInterval(refreshDiagnostics, 10000);
     </script>
 </body>
 </html>

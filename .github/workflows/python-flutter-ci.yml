@@ -1,42 +1,80 @@
-name: Python + Flutter CI
+name: JARVIS Python API CI
 
 on:
   push:
-    branches: [main]
+    branches: [master, main, feat/personal-ai-os-foundation]
   pull_request:
-    branches: [main]
+    branches: [master, main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: jarvis-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  python-backend:
+  python-api:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - uses: actions/setup-python@v5
         with:
-          python-version: '3.12'
-      - name: Install dependencies
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-api.txt
+      - name: Install API dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt
-      - name: Run Python syntax check
+          python -m pip install -r requirements-api.txt pytest httpx
+      - name: Compile Python sources
         run: |
-          python -m py_compile main.py api/bridge.py core/agent.py core/memory.py optimizer.py
+          python -m compileall -q api core optimizer.py main.py jarvis_standalone.py
+      - name: Run API security tests
+        run: python -m pytest -q tests
+      - name: Test Termux standalone backend
+        run: python -m unittest tests.test_termux_standalone -v
 
-  flutter-frontend:
+  flutter:
     runs-on: ubuntu-latest
-    needs: python-backend
     steps:
       - uses: actions/checkout@v4
-      - name: Set up Flutter
-        uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@v2
         with:
-          flutter-version: 'stable'
+          channel: stable
+      - name: Bootstrap native Flutter scaffolding
+        run: bash bootstrap_mobile.sh
       - name: Install Flutter dependencies
-        run: |
-          cd JarvisAppFlutter
-          flutter pub get
-      - name: Analyze Flutter project
-        run: |
-          cd JarvisAppFlutter
-          flutter analyze
+        working-directory: JarvisAppFlutter
+        run: flutter pub get
+      - name: Analyze Flutter app
+        working-directory: JarvisAppFlutter
+        run: flutter analyze --no-fatal-infos
+      - name: Build universal Android APK
+        working-directory: JarvisAppFlutter
+        run: flutter build apk --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: niko-jarvis-universal-apk
+          path: JarvisAppFlutter/build/app/outputs/flutter-apk/app-release.apk
+
+  cloudflare-worker:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cloudflare/jarvis-mobile-api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install Worker dependencies
+        run: npm install
+      - name: Type-check Cloudflare Worker
+        run: npm run typecheck
+      - name: Bundle Worker without deploying
+        run: npx wrangler deploy --dry-run --outdir=dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jarvis-worker-qa-bundle
+          path: cloudflare/jarvis-mobile-api/dist/

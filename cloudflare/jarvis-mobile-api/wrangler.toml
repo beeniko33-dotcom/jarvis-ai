@@ -1,0 +1,15 @@
+name = "jarvis-mobile-api"
+main = "src/index.ts"
+compatibility_date = "2026-12-11"
+
+[ai]
+binding = "AI"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "jarvis-mobile-qa"
+database_id = "0348740c-d52e-46a2-ae68-79a15b5ff8b6"
+migrations_dir = "migrations"
+
+[vars]
+JARVIS_MODEL = "@cf/meta/llama-3.1-8b-instruct-fast"

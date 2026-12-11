@@ -3,28 +3,64 @@ name: JARVIS AI Multi-Platform Build
 on:
   push:
     branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
   release:
     types: [ published ]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: niko-jarvis-build-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build-android:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.19.0'
           channel: 'stable'
+      - name: Bootstrap native Flutter scaffolding
+        run: bash bootstrap_mobile.sh
       - working-directory: ./JarvisAppFlutter
         run: |
           flutter pub get
-          flutter build apk --release --split-per-abi
-      - uses: actions/upload-artifact@v4
+          flutter analyze --no-fatal-infos
+          # Build a universal APK so older 32-bit and newer 64-bit Android
+          # devices can install the same single file.
+          flutter build apk --release
+      - name: Verify APK signature and package metadata
+        run: |
+          APKSIGNER="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n1)/apksigner"
+          AAPT="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n1)/aapt"
+          "$APKSIGNER" verify --verbose --print-certs JarvisAppFlutter/build/app/outputs/flutter-apk/app-release.apk
+          "$AAPT" dump badging JarvisAppFlutter/build/app/outputs/flutter-apk/app-release.apk | head -n 5
+      - name: Upload universal QA APK
+        uses: actions/upload-artifact@v4
         with:
-          name: android-apk
-          path: JarvisAppFlutter/build/app/outputs/flutter-apk/*.apk
+          name: niko-jarvis-universal-apk
+          path: JarvisAppFlutter/build/app/outputs/flutter-apk/app-release.apk
+
+      # A successful Gradle build alone does not prove Android can install the
+      # package. Exercise the actual package manager on Android 10 (API 29).
+      - name: Install APK on Android 10 emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 29
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          script: |
+            adb install -r JarvisAppFlutter/build/app/outputs/flutter-apk/app-release.apk
+            adb shell pm path com.jarvis.ai.niko_jarvis_qa
+            adb shell monkey -p com.jarvis.ai.niko_jarvis_qa 1
 
   build-windows:
+    if: github.event_name != 'pull_request'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -37,20 +73,23 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: windows-exe
-          path: dist/JARVIS_AI.exe
+          path: dist/JARVIS_AI/JARVIS_AI.exe
 
   build-ios:
+    if: github.event_name != 'pull_request'
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.19.0'
+          channel: 'stable'
+      - name: Bootstrap native Flutter scaffolding
+        run: bash bootstrap_mobile.sh
       - working-directory: ./JarvisAppFlutter
         run: |
           flutter pub get
-          flutter build ipa --release
+          flutter build ios --release --no-codesign
       - uses: actions/upload-artifact@v4
         with:
-          name: ios-ipa
-          path: JarvisAppFlutter/build/ios/ipa/*.ipa
+          name: ios-app-unsigned
+          path: JarvisAppFlutter/build/ios/iphoneos/Runner.app

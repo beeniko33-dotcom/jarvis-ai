@@ -14,26 +14,23 @@ class AssistantState {
     required this.history,
   });
 
-  factory AssistantState.initial() {
-    return const AssistantState(
-      status: 'Ready for Gemini/Gemma routing',
-      response: '',
-      isLoading: false,
-      history: [],
-    );
-  }
+  factory AssistantState.initial() => const AssistantState(
+        status: 'Ready for JARVIS',
+        response: '',
+        isLoading: false,
+        history: [],
+      );
 
   AssistantState copyWith({
     String? status,
     String? response,
     bool? isLoading,
     List<String>? history,
-  }) {
-    return AssistantState(
-      status: status ?? this.status,
-      response: response ?? this.response,
-      isLoading: isLoading ?? this.isLoading,
-      history: history ?? this.history,
-    );
-  }
+  }) =>
+      AssistantState(
+        status: status ?? this.status,
+        response: response ?? this.response,
+        isLoading: isLoading ?? this.isLoading,
+        history: history ?? this.history,
+      );
 }

@@ -1,57 +1,24 @@
-#!/bin/bash
-# JARVIS AI - Advanced Brain Startup Script
+#!/usr/bin/env bash
+# Start the JARVIS API locally without killing unrelated or existing processes.
+set -euo pipefail
 
-echo "========================================"
-echo "  JARVIS AI - Advanced System Startup"
-echo "========================================"
+ROOT_DIR="$(cd "$(dirname "$0")" && pwd)"
+cd "$ROOT_DIR"
 
-# Kill existing servers
-pkill -f "uvicorn api.bridge:app" 2>/dev/null
-sleep 1
+HOST="${JARVIS_HOST:-127.0.0.1}"
+PORT="${JARVIS_PORT:-8000}"
+ENVIRONMENT="${JARVIS_ENV:-development}"
 
-# Start FastAPI backend
-echo "Starting Advanced Brain Backend..."
-nohup python -m uvicorn api.bridge:app --host 0.0.0.0 --port 8000 --no-access-log > /tmp/jarvis_backend.log 2>&1 &
-sleep 3
+if [[ "$ENVIRONMENT" == "production" && -z "${JARVIS_API_TOKEN:-}" ]]; then
+  echo "Refusing production startup: set JARVIS_API_TOKEN through a secret manager." >&2
+  exit 1
+fi
 
-echo ""
-echo "========================================"
-echo "  Advanced Features Active"
-echo "========================================"
+if [[ "$HOST" == "0.0.0.0" && "$ENVIRONMENT" != "production" ]]; then
+  echo "Refusing unauthenticated development bind to 0.0.0.0. Use 127.0.0.1 or configure production auth." >&2
+  exit 1
+fi
 
-# Test advanced features
-echo ""
-echo "Testing Forex Trading Intelligence:"
-curl -s -X POST http://localhost:8000/command -H 'Content-Type: application/json' -d '{"command": "EURUSD analysis"}'
-
-echo ""
-echo ""
-echo "Testing Device Control:"
-curl -s -X POST http://localhost:8000/command -H 'Content-Type: application/json' -d '{"command": "execute thermostat"}'
-
-echo ""
-echo ""
-echo "Testing Self-Learning:"
-curl -s -X POST http://localhost:8000/command -H 'Content-Type: application/json' -d '{"command": "learn this is a test fact"}'
-
-echo ""
-echo ""
-echo "Brain Stats:"
-curl -s http://localhost:8000/brain-stats
-
-echo ""
-echo ""
-echo "========================================"
-echo "  JARVIS is FULLY OPERATIONAL"
-echo "========================================"
-echo "Web UI: http://localhost:8000/"
-echo "API: http://localhost:8000/command"
-echo "Diagnostic: http://localhost:8000/diagnostic"
-echo "Brain Stats: http://localhost:8000/brain-stats"
-echo ""
-echo "Advanced Features:"
-echo "  - Forex Trading: EUR/USD, GBP/USD, USD/JPY analysis"
-echo "  - Device Control: lights, thermostat, TV, lock"
-echo "  - Self-Learning: 'learn <fact>' to store knowledge"
-echo "  - Full System Diagnostic: CPU, Memory, Disk, Network"
-echo "========================================"
+echo "Starting JARVIS API on $HOST:$PORT ($ENVIRONMENT)."
+echo "Finance, device automation, live research and remote security actions remain disabled until verified connectors are installed."
+exec python -m uvicorn api.bridge:app --host "$HOST" --port "$PORT"
