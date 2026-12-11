@@ -184,14 +184,14 @@ if "signingConfigs.debug" not in gradle and 'signingConfigs.getByName("debug")' 
     if gradle_path.name.endswith(".kts"):
         gradle, count = re.subn(
             r"(release\s*\{)",
-            r'\\1\\n            signingConfig = signingConfigs.getByName("debug")',
+            r'\1\n            signingConfig = signingConfigs.getByName("debug")',
             gradle,
             count=1,
         )
     else:
         gradle, count = re.subn(
-            r"(release\\s*\\{)",
-            r"\\1\\n            signingConfig signingConfigs.debug",
+            r"(release\s*\{)",
+            r'\1\n            signingConfig signingConfigs.debug',
             gradle,
             count=1,
         )
