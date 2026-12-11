@@ -21,6 +21,7 @@ class ApiService {
   }
 
   static String get baseUrl => _baseUrl;
+  static bool get hasBearerToken => _bearerToken.isNotEmpty;
 
   static void setBaseUrl(String url) {
     final normalized = url.trim().replaceAll(RegExp(r'/+$'), '');
@@ -45,8 +46,19 @@ class ApiService {
     try {
       final response = await http.get(Uri.parse('$_baseUrl/healthz'))
           .timeout(const Duration(seconds: 8));
-      if (response.statusCode == 200) return 'JARVIS API is reachable.';
-      throw Exception('Server responded with HTTP ${response.statusCode}.');
+      if (response.statusCode != 200) {
+        throw Exception('JARVIS server responded with HTTP ${response.statusCode}.');
+      }
+      final privateCheck = await http
+          .get(Uri.parse('$_baseUrl/diagnostic'), headers: _headers)
+          .timeout(const Duration(seconds: 8));
+      if (privateCheck.statusCode == 401) {
+        throw Exception('API is online, but the bearer token is missing or invalid. Pair this device and save its token.');
+      }
+      if (privateCheck.statusCode != 200) {
+        throw Exception('API is online, but its authenticated diagnostic failed (HTTP ${privateCheck.statusCode}).');
+      }
+      return 'JARVIS API and authenticated connection are working.';
     } on TimeoutException {
       throw Exception('Connection check timed out. Confirm the API URL and that the server is online.');
     } on http.ClientException {
@@ -54,7 +66,7 @@ class ApiService {
     }
   }
 
-  /// Kept in memory only; the app does not persist shared API credentials.
+  /// Stored using Android Keystore-backed secure storage.
   static void setBearerToken(String token) {
     _bearerToken = token.trim();
     if (_bearerToken.isEmpty) {
@@ -84,8 +96,12 @@ class ApiService {
             .whereType<Map<String, dynamic>>()
             .toList(growable: false);
       }
-      if (response.statusCode == 401 || response.statusCode == 503) {
-        throw Exception('Conversation history requires a valid API token.');
+      if (response.statusCode == 401) {
+        throw Exception('Your JARVIS API token is missing or invalid. Pair this device again.');
+      }
+      if (response.statusCode == 503) {
+        final body = jsonDecode(response.body) as Map<String, dynamic>;
+        throw Exception(body['detail']?.toString() ?? 'JARVIS conversation service is temporarily unavailable.');
       }
       throw Exception('Conversation history request failed (' +
           response.statusCode.toString() + ').');
@@ -123,8 +139,12 @@ class ApiService {
       return body['response']?.toString() ?? 'No response from JARVIS.';
     }
 
-    if (response.statusCode == 401 || response.statusCode == 503) {
-      throw Exception('JARVIS authentication is required. Check Connection settings.');
+    if (response.statusCode == 401) {
+      throw Exception('Your JARVIS API token is missing or invalid. Pair this device again.');
+    }
+    if (response.statusCode == 503) {
+      final body = jsonDecode(response.body) as Map<String, dynamic>;
+      throw Exception(body['detail']?.toString() ?? 'JARVIS AI is temporarily unavailable.');
     }
     throw Exception('JARVIS API request failed (' + response.statusCode.toString() + ').');
   }
