@@ -260,7 +260,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             enableSuggestions: false,
                             style: const TextStyle(color: Colors.white),
                             decoration: const InputDecoration(
-                              labelText: 'API bearer token (optional in development)',
+                              labelText: 'API bearer token (required)',
                               labelStyle: TextStyle(color: Colors.white70),
                             ),
                             onChanged: ApiService.setBearerToken,
