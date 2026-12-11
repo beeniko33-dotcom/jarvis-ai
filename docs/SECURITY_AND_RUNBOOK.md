@@ -2,7 +2,7 @@
 
 ## Current operating mode
 
-This repository is a personal-assistant prototype, not yet a production multi-tenant operating system. The API is intentionally single-user until identity, tenant isolation, durable conversation storage, and authorization are implemented and tested.
+This repository is a personal-assistant prototype, not yet a production multi-tenant operating system. The API is intentionally single-user. Durable SQLite conversation history is implemented, but identity, tenant isolation, per-user memory separation, and role-based authorization are not.
 
 ## Security behavior
 
@@ -36,7 +36,7 @@ The Docker image starts the FastAPI application with Uvicorn, runs as a non-root
 ## Roadmap gates
 
 1. Identity and tenant isolation before multi-user memory.
-2. Conversation persistence and encrypted data lifecycle.
+2. Encrypted data lifecycle, retention controls, and user export/delete operations.
 3. Provider registry with timeouts, budgets, provenance, and explicit fallback labels.
 4. Agent orchestration with bounded tools and specialist receipts.
 5. Approval records with expiry, replay protection, and audit history.
