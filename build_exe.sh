@@ -6,7 +6,7 @@ set -e
 
 echo "Building JARVIS Windows EXE..."
 
-cd /workspaces/jarvis-ai
+cd "$(dirname "$0")"
 
 echo "1. Installing dependencies..."
 pip install -r requirements.txt
