@@ -59,9 +59,13 @@ def test_production_requires_configured_token(client, monkeypatch):
 def test_bearer_token_is_enforced(client, monkeypatch):
     monkeypatch.setenv("JARVIS_API_TOKEN", "test-secret")
     assert client.get("/diagnostic").status_code == 401
+    assert client.get("/conversation").status_code == 401
     response = client.get("/diagnostic", headers={"Authorization": "Bearer test-secret"})
     assert response.status_code == 200
     assert response.json()["components"]["authentication_configured"] is True
+    history = client.get("/conversation", headers={"Authorization": "Bearer test-secret"})
+    assert history.status_code == 200
+    assert history.json() == {"messages": []}
 
 
 def test_diagnostics_do_not_claim_unverified_features(client):
@@ -71,6 +75,7 @@ def test_diagnostics_do_not_claim_unverified_features(client):
     assert payload["status"] == "degraded"
     assert payload["components"]["finance"] == "disabled_until_verified_market_data"
     assert payload["components"]["device_automation"] == "disabled_until_connector_and_approval_engine"
+    assert payload["components"]["conversation_memory"] == "unavailable"
 
 
 def test_websocket_uses_authenticated_subprotocol(client, monkeypatch):
