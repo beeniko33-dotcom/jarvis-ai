@@ -153,6 +153,8 @@ def _safe_runtime_status() -> dict:
     return {
         "runtime": "loaded" if runtime_loaded else "fallback",
         "runtime_error": _agent_error,
+        "memory": "available" if getattr(agent, "vector_memory", None) is not None else "unavailable",
+        "memory_error": getattr(agent, "memory_error", None),
         "authentication_configured": bool(_api_token()),
         "environment": "production" if _is_production() else "development",
         "finance": "disabled_until_verified_market_data",
