@@ -34,6 +34,11 @@ jarvis_knowledge_base*
 jarvis_optimization.log
 *.log
 *.out
+*.sqlite
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
+*.db
 __pycache__/
 .pytest_cache/
 .jarvis/
