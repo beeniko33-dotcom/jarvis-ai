@@ -163,7 +163,8 @@ def creative_capabilities():
         "avatar_self_customization": "proposal_only",
         "avatar_publication": "owner_approval_required",
         "virtual_world_manifests": "available",
-        "immersive_runtime": "not_installed",
+        "immersive_runtime": "webxr_browser_path_implemented_hardware_unverified",
+        "niko_runtime_bridge": "not_connected",
         "notes": [
             "Video requests are stored for approval; no paid provider is called.",
             "Avatar changes remain drafts until approved.",
