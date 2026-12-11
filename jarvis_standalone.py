@@ -6,6 +6,9 @@ Single file build configuration for Windows EXE
 
 import os
 import sys
+from dotenv import load_dotenv
+
+load_dotenv()
 
 # Ensure we can find modules
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
