@@ -30,6 +30,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   void initState() {
     super.initState();
     _initTts();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) ref.read(assistantProvider.notifier).loadConversation();
+    });
   }
 
   Future<void> _initTts() async {
@@ -122,6 +125,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('JARVIS API address updated.')),
       );
+      ref.read(assistantProvider.notifier).loadConversation();
     } on FormatException catch (error) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(error.message)),
@@ -233,6 +237,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                               labelStyle: TextStyle(color: Colors.white70),
                             ),
                             onChanged: ApiService.setBearerToken,
+                            onSubmitted: (_) =>
+                                ref.read(assistantProvider.notifier).loadConversation(),
                           ),
                           const SizedBox(height: 8),
                           const Align(
