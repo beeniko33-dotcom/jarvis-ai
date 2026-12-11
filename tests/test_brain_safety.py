@@ -28,3 +28,11 @@ def test_learning_persists_only_when_explicitly_requested(tmp_path):
     assert path.is_file()
     restored = AdvancedBrain(knowledge_path=str(path))
     assert restored.get_stats()["knowledge_entries"] == 1
+
+
+def test_remember_command_persists_explicit_note(tmp_path):
+    path = tmp_path / "knowledge.json"
+    brain = AdvancedBrain(knowledge_path=str(path))
+    result = brain.process_command("remember I prefer the local-first setup")
+    assert "saved" in result.lower()
+    assert AdvancedBrain(knowledge_path=str(path)).get_stats()["knowledge_entries"] == 1
