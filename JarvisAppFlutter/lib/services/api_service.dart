@@ -13,7 +13,7 @@ class ApiService {
     'JARVIS_API_URL',
     defaultValue: 'http://127.0.0.1:8765',
   );
-  // Set your deployed JARVIS HTTPS API URL in Connection settings when using a remote backend.
+  // Set your deployed JARVIS HTTPS API URL in Connection settings.
   static String _baseUrl = _defaultUrl;
   static String _bearerToken = '';
   static const FlutterSecureStorage _secureStorage = FlutterSecureStorage();
