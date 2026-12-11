@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
 class OptimizerScreen extends StatefulWidget {
-  const OptimizerScreen({super.key});
+  final bool applyMemorySaverOnOpen;
+  const OptimizerScreen({super.key, this.applyMemorySaverOnOpen = false});
   @override
   State<OptimizerScreen> createState() => _OptimizerScreenState();
 }
@@ -22,6 +23,11 @@ class _OptimizerScreenState extends State<OptimizerScreen> {
     _defaultCacheItems = cache.maximumSize;
     _defaultCacheBytes = cache.maximumSizeBytes;
     SchedulerBinding.instance.addTimingsCallback(_onTimings);
+    if (widget.applyMemorySaverOnOpen) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !_memorySaver) _applyMemorySaver();
+      });
+    }
   }
   void _onTimings(List<FrameTiming> timings) {
     for (final timing in timings) {
