@@ -71,8 +71,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
       setState(() => _isListening = true);
       await _speech.listen(
-        listenFor: const Duration(seconds: 30),
-        pauseFor: const Duration(seconds: 3),
+        listenOptions: SpeechListenOptions(
+          listenFor: const Duration(seconds: 30),
+          pauseFor: const Duration(seconds: 3),
+          partialResults: true,
+          cancelOnError: true,
+        ),
         onResult: (result) {
           if (!mounted || result.recognizedWords.isEmpty) return;
           _commandController.value = TextEditingValue(
