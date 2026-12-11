@@ -40,7 +40,7 @@ def test_finance_is_fail_closed(client, command):
 def test_device_actions_are_not_claimed(client):
     response = client.post("/command", json={"command": "turn the lights on"})
     assert response.status_code == 200
-    assert "no action was taken" in response.json()["response"].lower()
+    assert "no device action was taken" in response.json()["response"].lower()
 
 
 def test_security_tool_commands_are_not_executed(client):
