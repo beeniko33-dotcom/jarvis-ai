@@ -93,31 +93,36 @@ class _NikoAiScreenState extends State<NikoAiScreen> {
     if (!_signedIn || _checkingProvider) return;
     setState(() => _checkingProvider = true);
     try {
-      final results = await Future.wait([
-        _service.checkFreeProvider(),
-        _service.getRuntimeStatus(),
-        _service.getTools(),
-      ]);
-      final ready = results[0] as bool;
-      final runtime = results[1] as Map<String, dynamic>;
-      final self = runtime['self'] is Map
-          ? Map<String, dynamic>.from(runtime['self'] as Map)
-          : <String, dynamic>{};
-      final capabilities = self['capabilities'] is Map
-          ? Map<String, dynamic>.from(self['capabilities'] as Map)
-          : <String, dynamic>{};
-      final constraints = self['constraints'] is Map
-          ? Map<String, dynamic>.from(self['constraints'] as Map)
-          : <String, dynamic>{};
-      final tools = results[2] as List<Map<String, dynamic>>;
-      final connectedTools = tools.where((tool) => tool['connected'] == true).length;
-      final research = capabilities['web_research'] == true ? 'web research available' : 'web research unavailable';
-      final memory = capabilities['persistent_memory'] == true ? 'owner memory available' : 'owner memory unavailable';
-      final execution = constraints['external_execution'] == true ? 'external execution enabled' : 'external execution disabled';
+      final ready = await _service.checkFreeProvider();
+      var summary = 'Runtime diagnostics unavailable.';
+      try {
+        final results = await Future.wait([
+          _service.getRuntimeStatus(),
+          _service.getTools(),
+        ]);
+        final runtime = results[0] as Map<String, dynamic>;
+        final self = runtime['self'] is Map
+            ? Map<String, dynamic>.from(runtime['self'] as Map)
+            : <String, dynamic>{};
+        final capabilities = self['capabilities'] is Map
+            ? Map<String, dynamic>.from(self['capabilities'] as Map)
+            : <String, dynamic>{};
+        final constraints = self['constraints'] is Map
+            ? Map<String, dynamic>.from(self['constraints'] as Map)
+            : <String, dynamic>{};
+        final tools = results[1] as List<Map<String, dynamic>>;
+        final connectedTools = tools.where((tool) => tool['connected'] == true).length;
+        final research = capabilities['web_research'] == true ? 'research configured' : 'research unavailable';
+        final memory = capabilities['persistent_memory'] == true ? 'memory service configured' : 'memory unavailable';
+        final execution = constraints['external_execution'] == true ? 'external execution enabled' : 'external execution disabled';
+        summary = '$research · $memory · $connectedTools connected tools · $execution';
+      } catch (_) {
+        // Optional diagnostics must not disable a healthy Niko chat provider.
+      }
       if (!mounted) return;
       setState(() {
         _freeProviderReady = ready;
-        _runtimeSummary = '${research} · ${memory} · ${connectedTools} connected tools · ${execution}';
+        _runtimeSummary = summary;
         _status = ready
             ? 'Niko free model is available · paid inference remains disabled'
             : 'Niko account connected · no free model provider is currently available';
