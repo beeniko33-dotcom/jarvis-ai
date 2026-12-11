@@ -25,11 +25,13 @@ jobs:
         run: |
           flutter pub get
           flutter analyze --no-fatal-infos
-          flutter build apk --release --split-per-abi
+          # Build a universal APK so older 32-bit and newer 64-bit Android
+          # devices can install the same single file.
+          flutter build apk --release
       - uses: actions/upload-artifact@v4
         with:
-          name: android-apk
-          path: JarvisAppFlutter/build/app/outputs/flutter-apk/*.apk
+          name: niko-jarvis-universal-apk
+          path: JarvisAppFlutter/build/app/outputs/flutter-apk/app-release.apk
 
   build-windows:
     if: github.event_name != 'pull_request'
