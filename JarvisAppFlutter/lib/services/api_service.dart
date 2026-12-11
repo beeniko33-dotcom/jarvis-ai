@@ -8,7 +8,7 @@ class ApiService {
 
   // Supply the deployed HTTPS endpoint at build time, or enter it in Connection settings.
   // 10.0.2.2 is only the Android emulator host bridge; it never works on a physical phone.
-  static const String _defaultUrl = String.fromEnvironment('JARVIS_API_URL');
+  static const String _defaultUrl = String.fromEnvironment('JARVIS_API_URL', defaultValue: 'https://jarvis-mobile-api.beeniko33.workers.dev');
   static String _baseUrl = _defaultUrl;
   static String _bearerToken = '';
 
