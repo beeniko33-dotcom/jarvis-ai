@@ -22,6 +22,7 @@ echo "Building all platforms..."
 echo ""
 echo "📱 Building Android APK..."
 ROOT_DIR="$(cd "$(dirname "$0")" && pwd)"
+bash "$ROOT_DIR/bootstrap_mobile.sh"
 cd "$ROOT_DIR/JarvisAppFlutter"
 flutter pub get
 flutter build apk --release --split-per-abi
