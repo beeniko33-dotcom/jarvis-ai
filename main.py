@@ -1,5 +1,8 @@
 import os
+
+load_dotenv()
 import time
+from dotenv import load_dotenv
 from datetime import datetime
 import psutil
 import speech_recognition as sr
