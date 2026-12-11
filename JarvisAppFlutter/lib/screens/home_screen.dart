@@ -45,6 +45,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     try {
       if (!_speechInitialized) {
         _speechAvailable = await _speech.initialize(
+          options: [SpeechToText.androidNoBluetooth],
           onStatus: (status) {
             if (!mounted) return;
             if (status == 'notListening' || status == 'done') {
