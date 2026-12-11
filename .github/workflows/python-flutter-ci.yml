@@ -50,12 +50,12 @@ jobs:
       - name: Analyze Flutter app
         working-directory: JarvisAppFlutter
         run: flutter analyze --no-fatal-infos
-      - name: Build standalone ARM64 APK
+      - name: Build universal Android APK
         working-directory: JarvisAppFlutter
-        run: flutter build apk --release --target-platform android-arm64
+        run: flutter build apk --release
       - uses: actions/upload-artifact@v4
         with:
-          name: jarvis-standalone-arm64-apk
+          name: niko-jarvis-universal-apk
           path: JarvisAppFlutter/build/app/outputs/flutter-apk/app-release.apk
 
   cloudflare-worker:
