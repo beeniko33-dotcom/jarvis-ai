@@ -81,6 +81,23 @@ class AdvancedBrain:
             return "Please provide a command."
         lowered = text.lower()
 
+        # Explicit memory requests store text only; they never execute the described action.
+        if lowered == "learn":
+            return "Tell me what you would like JARVIS to learn."
+        if lowered.startswith("learn "):
+            item = text[6:].strip()
+            if not item:
+                return "Tell me what you would like JARVIS to learn."
+            self._store_knowledge(item)
+            return "Saved that note to local JARVIS knowledge."
+        if lowered.startswith("remember "):
+            item = text[len("remember "):].strip()
+            if item:
+                self._store_knowledge(item)
+                return "Saved that note to local JARVIS knowledge."
+        if lowered == "remember" or "remember" in lowered:
+            return f"JARVIS has {len(self.knowledge_base)} locally stored knowledge entries."
+
         if "time" in lowered or "clock" in lowered:
             return f"The current time is {datetime.now().astimezone().strftime('%I:%M %p %Z')}."
         if "date" in lowered:
@@ -107,21 +124,6 @@ class AdvancedBrain:
             )
         ):
             return "Security-tool execution is disabled. No command was executed."
-
-        # Explicit memory requests must be handled before generic status/diagnostic keywords.
-        if lowered.startswith("learn "):
-            item = text[6:].strip()
-            if not item:
-                return "Tell me what you would like JARVIS to remember."
-            self._store_knowledge(item)
-            return "Saved that note to local JARVIS knowledge."
-        if lowered.startswith("remember "):
-            item = text[len("remember "):].strip()
-            if item:
-                self._store_knowledge(item)
-                return "Saved that note to local JARVIS knowledge."
-        if "remember" in lowered:
-            return f"JARVIS has {len(self.knowledge_base)} locally stored knowledge entries."
 
         if "diagnostic" in lowered or "status" in lowered or "cpu" in lowered or "ram" in lowered:
             return self._get_system_diagnostics()
