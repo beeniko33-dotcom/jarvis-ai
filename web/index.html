@@ -100,6 +100,23 @@
             chat.scrollTop = chat.scrollHeight;
         }
 
+        async function loadConversation() {
+            const token = document.getElementById('api-token').value.trim();
+            const headers = token ? { Authorization: 'Bearer ' + token } : {};
+            try {
+                const response = await fetch('/conversation', { headers });
+                if (!response.ok) return;
+                const data = await response.json();
+                chat.replaceChildren();
+                for (const message of (data.messages || [])) {
+                    if (message.role !== 'user' && message.role !== 'assistant') continue;
+                    addMessage(message.content || '', message.role === 'user');
+                }
+            } catch (_) {
+                // Conversation history is optional; command input remains usable.
+            }
+        }
+
         async function sendCommand() {
             const cmd = cmdInput.value.trim();
             if (!cmd) return;
@@ -145,6 +162,8 @@
             ws.onerror = () => { status.textContent = 'WebSocket connection unavailable'; };
         }
         connectWebSocket();
+        document.getElementById('api-token').addEventListener('change', loadConversation);
+        loadConversation();
 
         async function refreshDiagnostics() {
             const diagnostics = document.getElementById('diagnostics');
