@@ -25,6 +25,20 @@
 **/values.dev.yaml
 LICENSE
 README.md
+*.md
+JarvisAppFlutter/
+.github/
+docs/
+tests/
+main.py
+jarvis_standalone.py
+jarvis.spec
+requirements.txt
+build*.sh
+build*.bat
+setup.sh
+bootstrap_mobile.sh
+*.ps1
 
 # Runtime state and personal data
 chroma_db/
