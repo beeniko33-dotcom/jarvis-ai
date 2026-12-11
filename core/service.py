@@ -1,14 +1,4 @@
-import os
-import time
-import random
 from datetime import datetime
-
-try:
-    from crewai import Agent, Task, Crew, Process
-    CREWAI_AVAILABLE = True
-except ImportError:
-    Agent = Task = Crew = Process = None
-    CREWAI_AVAILABLE = False
 
 try:
     import ollama
@@ -22,7 +12,6 @@ try:
 except ImportError:
     PSUTIL_AVAILABLE = False
 
-from core.agent import JarvisAgents
 from core.memory import VectorMemory
 from core.brain import AdvancedBrain
 from optimizer import Optimizer
@@ -31,7 +20,6 @@ class SelfAwareAgent:
     def __init__(self):
         self.memory = []
         self.vector_memory = VectorMemory()
-        self.agents = JarvisAgents()
         self.optimizer = Optimizer()
         self.brain = AdvancedBrain()
 
@@ -102,7 +90,7 @@ class SelfAwareAgent:
                     self.optimizer.log_error(e)
                     response = "The local language model is unavailable. Check that Ollama is running and the configured model is installed."
             else:
-                response = f"JARVIS received: {cmd}"
+                response = "The local language-model client is not installed. No generated answer is available."
         
         self.memory.append({"cmd": cmd, "response": response})
         self.vector_memory.add(f"User: {cmd} | Jarvis: {response}")
