@@ -13,6 +13,16 @@ class AssistantNotifier extends StateNotifier<AssistantState> {
 
   final ApiService _apiService = ApiService();
 
+  void addToolResult(String label, String content) {
+    final result = content.trim();
+    if (result.isEmpty) return;
+    state = state.copyWith(
+      response: result,
+      status: '$label completed',
+      history: [...state.history, 'JARVIS: $label\\n$result'],
+    );
+  }
+
   Future<void> loadConversation() async {
     try {
       final messages = await _apiService.getConversation();
