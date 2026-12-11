@@ -11,9 +11,18 @@ class _OptimizerScreenState extends State<OptimizerScreen> {
   int _samples = 0, _janky = 0;
   double _averageMs = 0, _worstMs = 0;
   final List<double> _recent = [];
+  late final int _defaultCacheItems;
+  late final int _defaultCacheBytes;
+  bool _memorySaver = false;
 
   @override
-  void initState() { super.initState(); SchedulerBinding.instance.addTimingsCallback(_onTimings); }
+  void initState() {
+    super.initState();
+    final cache = PaintingBinding.instance.imageCache;
+    _defaultCacheItems = cache.maximumSize;
+    _defaultCacheBytes = cache.maximumSizeBytes;
+    SchedulerBinding.instance.addTimingsCallback(_onTimings);
+  }
   void _onTimings(List<FrameTiming> timings) {
     for (final timing in timings) {
       final ms = timing.totalSpan.inMicroseconds / 1000;
@@ -26,6 +35,22 @@ class _OptimizerScreenState extends State<OptimizerScreen> {
     if (_recent.isNotEmpty && mounted && _samples % 15 == 0) {
       setState(() => _averageMs = _recent.reduce((a, b) => a + b) / _recent.length);
     }
+  }
+
+  void _applyMemorySaver() {
+    final cache = PaintingBinding.instance.imageCache;
+    cache.maximumSize = 80;
+    cache.maximumSizeBytes = 32 * 1024 * 1024;
+    setState(() => _memorySaver = true);
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Memory-saver profile applied: image cache capped at 32 MB / 80 images.')));
+  }
+
+  void _restoreCacheProfile() {
+    final cache = PaintingBinding.instance.imageCache;
+    cache.maximumSize = _defaultCacheItems;
+    cache.maximumSizeBytes = _defaultCacheBytes;
+    setState(() => _memorySaver = false);
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Original image-cache limits restored.')));
   }
 
   void _clearImageCache() {
@@ -62,7 +87,11 @@ class _OptimizerScreenState extends State<OptimizerScreen> {
         const SizedBox(height: 12),
         _metric('Largest frame time', '${_worstMs.toStringAsFixed(1)} ms', 'Observed during this session'),
         const SizedBox(height: 18),
-        FilledButton.icon(onPressed: _clearImageCache, icon: const Icon(Icons.cleaning_services), label: const Text('Clear decoded image cache')),
+        FilledButton.icon(onPressed: _memorySaver ? null : _applyMemorySaver, icon: const Icon(Icons.memory), label: const Text('Apply memory-saver profile')),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(onPressed: _memorySaver ? _restoreCacheProfile : null, icon: const Icon(Icons.restart_alt), label: const Text('Restore original cache limits')),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(onPressed: _clearImageCache, icon: const Icon(Icons.cleaning_services), label: const Text('Clear decoded image cache')),
         const SizedBox(height: 12),
         const Text('Built-in efficiency measures', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
         const SizedBox(height: 8),
