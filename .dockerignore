@@ -25,3 +25,17 @@
 **/values.dev.yaml
 LICENSE
 README.md
+
+# Runtime state and personal data
+chroma_db/
+jarvis_memory.json
+jarvis_brain.json
+jarvis_knowledge_base*
+jarvis_optimization.log
+*.log
+*.out
+__pycache__/
+.pytest_cache/
+.jarvis/
+jarvis-ai-1.0.0/
+jarvis-ai-v4.0-enhanced/
