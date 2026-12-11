@@ -81,34 +81,42 @@ class ApiService {
   }
 
   Future<String> checkConnection() async {
+    final host = Uri.tryParse(_baseUrl)?.host;
+    final isEmbedded = const ['127.0.0.1', 'localhost'].contains(host);
     try {
-      final response = await http.get(Uri.parse('$_baseUrl/healthz')).timeout(const Duration(seconds: 8));
-      if (response.statusCode != 200) throw Exception('JARVIS server responded with HTTP ${response.statusCode}.');
-      final privateCheck = await http.get(Uri.parse('$_baseUrl/diagnostic'), headers: _headers)
-          .timeout(const Duration(seconds: 8));
-      if (privateCheck.statusCode == 401) {
-        throw Exception('API is online, but the bearer token is missing or invalid. Standalone mode is still available.');
+      final response = await http.get(Uri.parse('$_baseUrl/healthz'))
+          .timeout(const Duration(seconds: 4));
+      if (response.statusCode != 200) {
+        throw Exception('JARVIS backend responded with HTTP ${response.statusCode}.');
       }
-      if (privateCheck.statusCode != 200) {
-        throw Exception('API is online, but its authenticated diagnostic failed (HTTP ${privateCheck.statusCode}). Standalone mode is still available.');
+      if (isEmbedded) {
+        return 'On-device JARVIS backend is running. Forex is paper-only; external actions are disabled.';
       }
-      return 'JARVIS cloud AI and authenticated connection are working. Standalone mode is also available.';
+      final diagnostic = await http.get(Uri.parse('$_baseUrl/diagnostic'), headers: _headers)
+          .timeout(const Duration(seconds: 4));
+      if (diagnostic.statusCode == 401) {
+        throw Exception('Remote API is online, but its bearer token is missing or invalid.');
+      }
+      if (diagnostic.statusCode != 200) {
+        throw Exception('Remote API diagnostic failed (HTTP ${diagnostic.statusCode}).');
+      }
+      return 'Remote JARVIS API and authenticated connection are working.';
     } on TimeoutException {
-      throw Exception('Connection check timed out. Standalone mode remains available.');
+      throw Exception('Connection check timed out. On-device fallback remains available.');
     } on http.ClientException {
-      throw Exception('Could not reach the cloud server. Standalone mode remains available.');
+      throw Exception('Could not reach the backend. On-device fallback remains available.');
     }
   }
 
   Future<List<Map<String, dynamic>>> getConversation() async {
     try {
       final response = await http.get(Uri.parse('$_baseUrl/conversation'), headers: _headers)
-          .timeout(const Duration(seconds: 8));
+          .timeout(const Duration(seconds: 4));
       if (response.statusCode == 200) {
         final body = jsonDecode(response.body) as Map<String, dynamic>;
         final messages = (body['messages'] as List<dynamic>? ?? [])
             .whereType<Map>().map((row) => Map<String, dynamic>.from(row)).toList(growable: false);
-        return messages;
+        if (messages.isNotEmpty) return messages;
       }
     } catch (_) {
       // Continue with local conversation when the server is unavailable.
@@ -121,16 +129,15 @@ class ApiService {
     if (normalized.isEmpty) return 'Please enter a message.';
     await _saveLocalMessage('user', normalized);
 
-    // Keep the cloud request bounded. If it is unreachable, the local assistant
-    // answers on-device instead of leaving the UI stuck or timing out indefinitely.
-    final isLoopback = const ['127.0.0.1', 'localhost'].contains(Uri.tryParse(_baseUrl)?.host);\n    if (_baseUrl.isNotEmpty && (isLoopback || _bearerToken.isNotEmpty)) {
+    final host = Uri.tryParse(_baseUrl)?.host;
+    final isLoopback = const ['127.0.0.1', 'localhost'].contains(host);
+    if (_baseUrl.isNotEmpty && (isLoopback || _bearerToken.isNotEmpty)) {
       try {
         final response = await http.post(
           Uri.parse('$_baseUrl/command'),
           headers: _headers,
           body: jsonEncode({'command': normalized}),
-        ).timeout(const Duration(seconds: 7));
-
+        ).timeout(const Duration(seconds: 4));
         if (response.statusCode == 200) {
           final body = jsonDecode(response.body) as Map<String, dynamic>;
           final answer = body['response']?.toString().trim() ?? '';
@@ -139,14 +146,12 @@ class ApiService {
             return answer;
           }
         }
-        // 401/429/5xx and unexpected payloads deliberately fall through to local mode.
       } catch (_) {
-        // Network failure or model timeout: use the standalone assistant.
+        // Backend unavailable: immediately use the independent on-device assistant.
       }
     }
 
-    final localAnswer = await OfflineAssistant.respond(normalized);
-    final answer = 'STANDALONE MODE · $localAnswer';
+    final answer = 'STANDALONE MODE · ${await OfflineAssistant.respond(normalized)}';
     await _saveLocalMessage('assistant', answer);
     return answer;
   }
