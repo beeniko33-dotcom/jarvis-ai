@@ -40,9 +40,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     } catch (_) {}
   }
 
-  Future<void> _openBrowser() async {
+  Future<void> _openBrowser({String? initialAddress}) async {
     final page = await Navigator.of(context).push<Map<String, String>>(
-      MaterialPageRoute(builder: (_) => const BrowserScreen()),
+      MaterialPageRoute(builder: (_) => BrowserScreen(initialAddress: initialAddress)),
     );
     if (!mounted || page == null) return;
     final title = page['title'] ?? 'Web page';
@@ -82,7 +82,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     }
     if (lower.startsWith('browse ') || lower.startsWith('open website') ||
         lower.startsWith('search the web') || lower.startsWith('browse the web')) {
-      await _openBrowser();
+      final query = text.replaceFirst(RegExp(r'^(browse the web|browse|search the web|open website)\\s*', caseSensitive: false), '').trim();
+      await _openBrowser(initialAddress: query.isEmpty ? null : query);
       return;
     }
     await ref.read(assistantProvider.notifier).sendCommand(text);
