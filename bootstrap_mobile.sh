@@ -198,6 +198,21 @@ if "signingConfigs.debug" not in gradle and 'signingConfigs.getByName("debug")' 
     if count != 1:
         raise SystemExit("Could not insert QA signing config into generated Gradle release build.")
     gradle_path.write_text(gradle, encoding="utf-8")
+
+# Keep QA package identity/version stable across regenerated native scaffolding.
+# The distinct QA application ID avoids signature conflicts with earlier builds
+# and allows the QA candidate to be installed alongside the legacy app.
+if gradle_path.name.endswith(".kts"):
+    gradle = re.sub(r'applicationId\\s*=\\s*"[^"]+"', 'applicationId = "com.jarvis.ai.niko_jarvis_qa"', gradle)
+    gradle = re.sub(r'versionCode\\s*=\\s*\\d+', 'versionCode = 4', gradle)
+    gradle = re.sub(r'versionName\\s*=\\s*"[^"]+"', 'versionName = "0.1.3"', gradle)
+else:
+    gradle = re.sub(r"applicationId\\s+['"][^'"]+['"]", "applicationId 'com.jarvis.ai.niko_jarvis_qa'", gradle)
+    gradle = re.sub(r'versionCode\\s+\\d+', 'versionCode 4', gradle)
+    gradle = re.sub(r"versionName\\s+['"][^'"]+['"]", "versionName '0.1.3'", gradle)
+if "com.jarvis.ai.niko_jarvis_qa" not in gradle or not re.search(r'versionCode\\s*(?:=\\s*)?4', gradle):
+    raise SystemExit("QA application identity/version was not applied to Gradle.")
+gradle_path.write_text(gradle, encoding="utf-8")
 PY
 
 echo "Android and iOS native scaffolding regenerated."
