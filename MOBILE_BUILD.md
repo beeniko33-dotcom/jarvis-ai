@@ -14,7 +14,7 @@ From the repository root:
 ```bash
 python -m pip install -r requirements-api.txt
 cp .env.example .env
-uvicorn api.bridge:app --host 0.0.0.0 --port 8000
+uvicorn api.bridge:app --host 127.0.0.1 --port 8000
 ```
 
 For local development, keep the API on a trusted network. For production, use HTTPS, set `JARVIS_ENV=production`, and configure `JARVIS_API_TOKEN` through a secret manager.
