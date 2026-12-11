@@ -212,6 +212,33 @@ def propose_avatar(agent_id: str, payload: AvatarProposal):
     return {"proposal_id": proposal_id, "agent_id": agent_id, "status": "awaiting_owner_approval"}
 
 
+
+
+@router.get("/creative/avatar-proposals")
+def list_avatar_proposals(status: str = "awaiting_owner_approval", limit: int = 20):
+    allowed = {"awaiting_owner_approval", "approved", "rejected", "all"}
+    if status not in allowed:
+        raise HTTPException(status_code=422, detail="Unsupported proposal status.")
+    bounded = max(1, min(limit, 100))
+    with _connect() as connection:
+        if status == "all":
+            rows = connection.execute(
+                "SELECT id, agent_id, proposer, profile, status, created_at "
+                "FROM creative_avatar_proposals ORDER BY created_at DESC LIMIT ?", (bounded,)
+            ).fetchall()
+        else:
+            rows = connection.execute(
+                "SELECT id, agent_id, proposer, profile, status, created_at "
+                "FROM creative_avatar_proposals WHERE status=? ORDER BY created_at DESC LIMIT ?",
+                (status, bounded),
+            ).fetchall()
+    return {"proposals": [
+        {"proposal_id": row["id"], "agent_id": row["agent_id"], "proposed_by": row["proposer"],
+         "profile": json.loads(row["profile"]), "status": row["status"], "created_at": row["created_at"]}
+        for row in rows
+    ]}
+
+
 @router.post("/creative/avatars/{agent_id}/proposals/{proposal_id}/approve")
 def approve_avatar(agent_id: str, proposal_id: str):
     agent_id = _agent(agent_id)
