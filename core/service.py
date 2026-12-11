@@ -54,7 +54,7 @@ class SelfAwareAgent:
                 mem = psutil.virtual_memory().percent
                 response = f"System metrics: CPU {cpu}%, Memory {mem}%. Other integrations were not tested."
             else:
-                response = "System status: Operational (monitoring unavailable)."
+                response = "System metrics are unavailable; no integration health checks were performed."
         elif "joke" in cmd_lower:
             response = "Why did the AI go to therapy? Too many unresolved issues! Haha."
         elif "weather" in cmd_lower:
@@ -80,7 +80,7 @@ class SelfAwareAgent:
                 net = psutil.net_io_counters()
                 response = f"Full System Diagnostic:\nCPU: {cpu}%\nMemory: {mem}%\nDisk: {disk}%\nBytes Sent: {net.bytes_sent}\nBytes Recv: {net.bytes_recv}\nOnly operating-system metrics were collected; external integrations were not tested."
             else:
-                response = "Full diagnostic: System online. Monitoring unavailable."
+                response = "Full diagnostic unavailable: psutil is not installed; external integrations were not tested."
         else:
             if OLLAMA_AVAILABLE:
                 try:
