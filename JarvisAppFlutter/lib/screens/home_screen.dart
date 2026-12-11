@@ -82,7 +82,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     }
     if (lower.startsWith('browse ') || lower.startsWith('open website') ||
         lower.startsWith('search the web') || lower.startsWith('browse the web')) {
-      final query = text.replaceFirst(RegExp(r'^(browse the web|browse|search the web|open website)\\s*', caseSensitive: false), '').trim();
+      final query = text.replaceFirst(RegExp(r'^(browse the web|browse|search the web|open website)\s*', caseSensitive: false), '').trim();
       await _openBrowser(initialAddress: query.isEmpty ? null : query);
       return;
     }
