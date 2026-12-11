@@ -32,6 +32,8 @@ jobs:
           python -m compileall -q api core optimizer.py main.py jarvis_standalone.py
       - name: Run API security tests
         run: python -m pytest -q tests
+      - name: Test Termux standalone backend
+        run: python -m unittest tests.test_termux_standalone -v
 
   flutter:
     runs-on: ubuntu-latest
@@ -48,6 +50,13 @@ jobs:
       - name: Analyze Flutter app
         working-directory: JarvisAppFlutter
         run: flutter analyze --no-fatal-infos
+      - name: Build standalone ARM64 APK
+        working-directory: JarvisAppFlutter
+        run: flutter build apk --release --target-platform android-arm64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jarvis-standalone-arm64-apk
+          path: JarvisAppFlutter/build/app/outputs/flutter-apk/app-release.apk
 
   cloudflare-worker:
     runs-on: ubuntu-latest
