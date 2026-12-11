@@ -102,3 +102,11 @@ def test_virtual_world_manifest_round_trip(creative_client):
     assert world.status_code == 200
     assert world.json()["world"]["participants"] == ["jarvis", "niko"]
     assert world.json()["runtime"] if "runtime" in world.json() else True
+
+
+
+def test_virtual_presence_page_is_served_with_security_policy(creative_client):
+    response = creative_client.get("/static/virtual-presence.html")
+    assert response.status_code == 200
+    assert "requestSession" in response.text
+    assert "frame-ancestors 'none'" in response.headers["content-security-policy"]
