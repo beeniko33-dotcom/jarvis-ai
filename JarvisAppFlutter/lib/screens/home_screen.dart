@@ -228,8 +228,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             child: Icon(Icons.auto_awesome, color: colors.primary)),
           const SizedBox(width: 12),
           const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('JARVIS', style: TextStyle(fontWeight: FontWeight.w800, letterSpacing: 1.4)),
-            Text('PERSONAL AI', style: TextStyle(fontSize: 10, color: Colors.white54, letterSpacing: 1.6)),
+            Text('NIKO × JARVIS', style: TextStyle(fontWeight: FontWeight.w800, letterSpacing: 1.1)),
+            Text('UNIFIED PERSONAL AI', style: TextStyle(fontSize: 9, color: Colors.white54, letterSpacing: 1.1)),
           ]),
         ]),
         actions: [
