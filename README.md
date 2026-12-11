@@ -6,7 +6,8 @@ JARVIS is a local-first personal assistant prototype with a Python runtime, Fast
 
 - Python assistant runtime with optional local Ollama inference.
 - FastAPI command bridge and public liveness endpoint.
-- Local ChromaDB-backed memory adapter.
+- SQLite-backed persistent single-user conversation history, restored by the browser HUD and available as model context.
+- Local ChromaDB-backed semantic memory adapter.
 - Browser HUD with real API diagnostics and optional bearer-token entry.
 - Electron shell with renderer isolation and same-origin navigation restrictions.
 - Flutter client source.
@@ -71,7 +72,7 @@ docker run --rm -p 8000:8000 \
 # Use this same shell's $JARVIS_API_TOKEN as the HUD/API bearer token.
 ```
 
-The image runs Uvicorn as a non-root user. Mount the named `jarvis-data` volume to persist Chroma memory and local knowledge across container replacements. Runtime memory stores, logs, and local secrets are excluded from the Docker build context.
+The image runs Uvicorn as a non-root user. Mount the named `jarvis-data` volume to persist conversation history, Chroma memory, and local knowledge across container replacements. Conversation history is single-user only; it is not tenant-isolated or encrypted at rest. Runtime memory stores, logs, and local secrets are excluded from the Docker build context.
 
 ## Tests
 
