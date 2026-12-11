@@ -7,19 +7,23 @@ adapter and an explicit approval workflow.
 """
 from __future__ import annotations
 
+import hashlib
+import hmac
 import json
 import os
 import sqlite3
+import time
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Literal
 from urllib.parse import urlparse
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field, field_validator
 
 router = APIRouter(tags=["creative-studio"])
+bridge_router = APIRouter(tags=["creative-bridge"])
 AGENTS = {"jarvis", "niko"}
 
 
@@ -56,6 +60,12 @@ def _connect() -> sqlite3.Connection:
         CREATE TABLE IF NOT EXISTS creative_worlds (
             id TEXT PRIMARY KEY, payload TEXT NOT NULL, status TEXT NOT NULL,
             created_at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS creative_bridge_nonces (
+            nonce TEXT PRIMARY KEY, created_at REAL NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS creative_bridge_events (
+            event_id TEXT PRIMARY KEY, proposal_id TEXT NOT NULL, created_at TEXT NOT NULL
         );
         """
     )
@@ -164,7 +174,8 @@ def creative_capabilities():
         "avatar_publication": "owner_approval_required",
         "virtual_world_manifests": "available",
         "immersive_runtime": "webxr_browser_path_implemented_hardware_unverified",
-        "niko_runtime_bridge": "not_connected",
+        "niko_runtime_bridge": "hmac_receiver_implemented_awaiting_secret_configuration",
+        "bridge_secret_configured": bool(os.getenv("JARVIS_NIKO_BRIDGE_SECRET", "").strip()),
         "notes": [
             "Video requests are stored for approval; no paid provider is called.",
             "Avatar changes remain drafts until approved.",
@@ -327,3 +338,71 @@ def get_world(world_id: str):
         raise HTTPException(status_code=404, detail="Virtual world not found.")
     return {"world_id": world_id, "world": json.loads(row["payload"]),
             "status": row["status"], "created_at": row["created_at"]}
+
+
+@bridge_router.post("/bridge/creative/avatar-proposals", status_code=202)
+async def receive_niko_avatar_proposal(request: Request):
+    """Accept only signed, replay-protected Niko proposals; never publish without owner approval."""
+    secret = os.getenv("JARVIS_NIKO_BRIDGE_SECRET", "").strip()
+    if len(secret) < 32:
+        raise HTTPException(status_code=503, detail="Niko creative bridge is not configured.")
+    timestamp = request.headers.get("x-jarvis-timestamp", "")
+    nonce = request.headers.get("x-jarvis-nonce", "")
+    signature = request.headers.get("x-jarvis-signature", "")
+    try:
+        sent_at = int(timestamp)
+        uuid.UUID(nonce)
+    except (TypeError, ValueError):
+        raise HTTPException(status_code=401, detail="Invalid bridge authentication headers.")
+    if abs(time.time() - sent_at) > 300:
+        raise HTTPException(status_code=401, detail="Bridge request has expired.")
+    raw = await request.body()
+    signed = timestamp.encode() + b"." + nonce.encode() + b"." + raw
+    expected = hmac.new(secret.encode(), signed, hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(signature, expected):
+        raise HTTPException(status_code=401, detail="Invalid bridge signature.")
+    try:
+        envelope = json.loads(raw)
+        event_id = str(uuid.UUID(str(envelope["event_id"])))
+        payload = AvatarProposal.model_validate(envelope["proposal"])
+    except (ValueError, KeyError, TypeError):
+        raise HTTPException(status_code=422, detail="Invalid avatar proposal event.")
+    if payload.proposed_by != "niko":
+        raise HTTPException(status_code=403, detail="Only Niko proposals are accepted on this bridge.")
+    proposal_id = str(uuid.uuid4())
+    with _connect() as connection:
+        existing = connection.execute(
+            "SELECT proposal_id FROM creative_bridge_events WHERE event_id=?", (event_id,)
+        ).fetchone()
+        try:
+            connection.execute(
+                "INSERT INTO creative_bridge_nonces (nonce, created_at) VALUES (?, ?)",
+                (nonce, time.time()),
+            )
+        except sqlite3.IntegrityError:
+            raise HTTPException(status_code=409, detail="Bridge nonce has already been used.")
+        if existing:
+            connection.commit()
+            return {
+                "event_id": event_id, "proposal_id": existing["proposal_id"],
+                "agent_id": "niko", "status": "awaiting_owner_approval", "duplicate": True,
+            }
+        connection.execute(
+            "INSERT INTO creative_avatar_proposals "
+            "(id, agent_id, proposer, profile, status, created_at) "
+            "VALUES (?, 'niko', 'niko', ?, 'awaiting_owner_approval', ?)",
+            (proposal_id, json.dumps(payload.model_dump(exclude={"proposed_by"})), _now()),
+        )
+        connection.execute(
+            "INSERT INTO creative_bridge_events (event_id, proposal_id, created_at) VALUES (?, ?, ?)",
+            (event_id, proposal_id, _now()),
+        )
+        # Keep the replay table bounded; the five-minute signature window is the security boundary.
+        connection.execute(
+            "DELETE FROM creative_bridge_nonces WHERE created_at < ?", (time.time() - 3600,)
+        )
+        connection.commit()
+    return {
+        "event_id": event_id, "proposal_id": proposal_id, "agent_id": "niko",
+        "status": "awaiting_owner_approval", "duplicate": False,
+    }
