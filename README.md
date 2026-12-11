@@ -62,13 +62,16 @@ Production private endpoints fail closed if the token is missing. The browser HU
 docker build -t jarvis-ai .
 export JARVIS_API_TOKEN="$(python -c 'import secrets; print(secrets.token_hex(32))')"
 docker run --rm -p 8000:8000 \
+  -v jarvis-data:/data \
   -e JARVIS_ENV=production \
   -e JARVIS_API_TOKEN="$JARVIS_API_TOKEN" \
+  -e JARVIS_CHROMA_PATH=/data/chroma_db \
+  -e JARVIS_KNOWLEDGE_PATH=/data/jarvis_brain.json \
   jarvis-ai
 # Use this same shell's $JARVIS_API_TOKEN as the HUD/API bearer token.
 ```
 
-The image runs Uvicorn as a non-root user. Runtime memory stores, logs, and local secrets are excluded from the Docker build context.
+The image runs Uvicorn as a non-root user. Mount the named `jarvis-data` volume to persist Chroma memory and local knowledge across container replacements. Runtime memory stores, logs, and local secrets are excluded from the Docker build context.
 
 ## Tests
 
