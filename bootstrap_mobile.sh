@@ -24,6 +24,12 @@ fi
 TEMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TEMP_DIR"' EXIT
 GENERATED="$TEMP_DIR/jarvis_app_flutter"
+CUSTOM_KOTLIN_DIR="$TEMP_DIR/custom-kotlin"
+CUSTOM_KOTLIN_SOURCE="$PROJECT_DIR/android/app/src/main/kotlin"
+if [[ -d "$CUSTOM_KOTLIN_SOURCE" ]]; then
+  mkdir -p "$CUSTOM_KOTLIN_DIR"
+  cp -R "$CUSTOM_KOTLIN_SOURCE/." "$CUSTOM_KOTLIN_DIR/"
+fi
 
 flutter create \
   --platforms=android,ios \
@@ -43,6 +49,12 @@ fi
 rm -rf "$PROJECT_DIR/android" "$PROJECT_DIR/ios"
 cp -R "$GENERATED/android" "$PROJECT_DIR/android"
 cp -R "$GENERATED/ios" "$PROJECT_DIR/ios"
+
+# Restore app-owned Kotlin sources after Flutter regenerates platform scaffolding.
+if [[ -d "$CUSTOM_KOTLIN_DIR" ]]; then
+  mkdir -p "$PROJECT_DIR/android/app/src/main/kotlin"
+  cp -R "$CUSTOM_KOTLIN_DIR/." "$PROJECT_DIR/android/app/src/main/kotlin/"
+fi
 
 python3 - "$PROJECT_DIR" <<'PY'
 import plistlib
@@ -74,6 +86,9 @@ required_permissions = {
     "android.permission.INTERNET",
     "android.permission.ACCESS_NETWORK_STATE",
     "android.permission.RECORD_AUDIO",
+    "android.permission.FOREGROUND_SERVICE",
+    "android.permission.FOREGROUND_SERVICE_DATA_SYNC",
+    "android.permission.POST_NOTIFICATIONS",
 }
 existing_permissions = {
     item.get(f"{{{android_ns}}}name")
@@ -96,6 +111,24 @@ existing_actions = {
 if speech_action not in existing_actions:
     intent = ET.SubElement(queries, "intent")
     ET.SubElement(intent, "action", {f"{{{android_ns}}}name": speech_action})
+
+# Register the embedded loopback backend as a non-exported foreground service.
+service_name = ".LocalBackendService"
+if not any(
+    item.get(f"{{{android_ns}}}name") == service_name
+    for item in application.findall("service")
+):
+    ET.SubElement(
+        application,
+        "service",
+        {
+            f"{{{android_ns}}}name": service_name,
+            f"{{{android_ns}}}enabled": "true",
+            f"{{{android_ns}}}exported": "false",
+            f"{{{android_ns}}}stopWithTask": "false",
+            f"{{{android_ns}}}foregroundServiceType": "dataSync",
+        },
+    )
 
 application.set(f"{{{android_ns}}}label", "JARVIS AI")
 application.set(
