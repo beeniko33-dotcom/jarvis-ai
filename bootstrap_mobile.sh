@@ -200,53 +200,28 @@ if "signingConfigs.debug" not in gradle and 'signingConfigs.getByName("debug")' 
     gradle_path.write_text(gradle, encoding="utf-8")
 
 # Keep QA package identity/version stable across regenerated native scaffolding.
-# The distinct QA application ID avoids signature conflicts with earlier builds
-# and allows the QA candidate to be installed alongside the legacy app.
-if gradle_path.name.endswith(".kts"):
-    gradle = re.sub(r'(?m)^\s*applicationId\s*=.*
-gradle_path.write_text(gradle, encoding="utf-8")
-PY
-
-echo "Android and iOS native scaffolding regenerated."
-echo "Previous incomplete platform files are preserved in JarvisAppFlutter/.native-scaffold-backup/."
-echo "Next run: cd JarvisAppFlutter && flutter pub get"
-, '        applicationId = "com.jarvis.ai.niko_jarvis_qa"', gradle)
-    gradle = re.sub(r'(?m)^\s*versionCode\s*=.*
-gradle_path.write_text(gradle, encoding="utf-8")
-PY
-
-echo "Android and iOS native scaffolding regenerated."
-echo "Previous incomplete platform files are preserved in JarvisAppFlutter/.native-scaffold-backup/."
-echo "Next run: cd JarvisAppFlutter && flutter pub get"
-, '        versionCode = 4', gradle)
-    gradle = re.sub(r'(?m)^\s*versionName\s*=.*
-gradle_path.write_text(gradle, encoding="utf-8")
-PY
-
-echo "Android and iOS native scaffolding regenerated."
-echo "Previous incomplete platform files are preserved in JarvisAppFlutter/.native-scaffold-backup/."
-echo "Next run: cd JarvisAppFlutter && flutter pub get"
-, '        versionName = "0.1.3"', gradle)
-else:
-    gradle = re.sub(r"(?m)^\s*applicationId\s+.*$", "        applicationId 'com.jarvis.ai.niko_jarvis_qa'", gradle)
-    gradle = re.sub(r'(?m)^\s*versionCode\s+.*
-gradle_path.write_text(gradle, encoding="utf-8")
-PY
-
-echo "Android and iOS native scaffolding regenerated."
-echo "Previous incomplete platform files are preserved in JarvisAppFlutter/.native-scaffold-backup/."
-echo "Next run: cd JarvisAppFlutter && flutter pub get"
-, '        versionCode 4', gradle)
-    gradle = re.sub(r"(?m)^\s*versionName\s+.*$", "        versionName '0.1.3'", gradle)
-if "com.jarvis.ai.niko_jarvis_qa" not in gradle or not re.search(r'(?m)^\s*versionCode\s*(?:=\s*)?4\s*
-gradle_path.write_text(gradle, encoding="utf-8")
-PY
-
-echo "Android and iOS native scaffolding regenerated."
-echo "Previous incomplete platform files are preserved in JarvisAppFlutter/.native-scaffold-backup/."
-echo "Next run: cd JarvisAppFlutter && flutter pub get"
-, gradle):
+# A separate QA package avoids update-signature conflicts with older installations.
+gradle_lines = gradle.splitlines()
+found_application_id = False
+found_version_code = False
+found_version_name = False
+for index, line in enumerate(gradle_lines):
+    key = line.strip()
+    if key.startswith("applicationId"):
+        if gradle_path.name.endswith(".kts"):
+            gradle_lines[index] = '        applicationId = "com.jarvis.ai.niko_jarvis_qa"'
+        else:
+            gradle_lines[index] = "        applicationId 'com.jarvis.ai.niko_jarvis_qa'"
+        found_application_id = True
+    elif key.startswith("versionCode"):
+        gradle_lines[index] = "        versionCode = 4" if gradle_path.name.endswith(".kts") else "        versionCode 4"
+        found_version_code = True
+    elif key.startswith("versionName"):
+        gradle_lines[index] = '        versionName = "0.1.3"' if gradle_path.name.endswith(".kts") else "        versionName '0.1.3'"
+        found_version_name = True
+if not (found_application_id and found_version_code and found_version_name):
     raise SystemExit("QA application identity/version was not applied to Gradle.")
+gradle = "\n".join(gradle_lines) + "\n"
 gradle_path.write_text(gradle, encoding="utf-8")
 PY
 
