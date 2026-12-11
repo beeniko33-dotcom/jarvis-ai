@@ -1,0 +1,111 @@
+import 'package:flutter/material.dart';
+import 'package:webview_flutter/webview_flutter.dart';
+
+class BrowserScreen extends StatefulWidget {
+  const BrowserScreen({super.key});
+  @override
+  State<BrowserScreen> createState() => _BrowserScreenState();
+}
+
+class _BrowserScreenState extends State<BrowserScreen> {
+  final _address = TextEditingController(text: 'https://www.google.com');
+  late final WebViewController _web;
+  int _progress = 0;
+  bool _canBack = false, _canForward = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _web = WebViewController()
+      ..setJavaScriptMode(JavaScriptMode.unrestricted)
+      ..setNavigationDelegate(NavigationDelegate(
+        onProgress: (value) { if (mounted) setState(() => _progress = value); },
+        onPageStarted: (_) { if (mounted) setState(() => _error = null); },
+        onPageFinished: (url) async {
+          if (!mounted) return;
+          _address.text = url;
+          await _refreshNavigation();
+          if (mounted) setState(() => _progress = 100);
+        },
+        onWebResourceError: (error) {
+          if (error.isForMainFrame == true && mounted) {
+            setState(() => _error = 'Page could not load: ${error.description}');
+          }
+        },
+        onNavigationRequest: (request) {
+          final uri = Uri.tryParse(request.url);
+          if (uri == null || !const ['http', 'https'].contains(uri.scheme)) {
+            return NavigationDecision.prevent;
+          }
+          return NavigationDecision.navigate;
+        },
+      ))
+      ..loadRequest(Uri.parse('https://www.google.com'));
+  }
+
+  Future<void> _navigate() async {
+    final raw = _address.text.trim();
+    if (raw.isEmpty) return;
+    Uri? uri = Uri.tryParse(raw);
+    if (uri == null || !uri.hasAuthority || uri.host.isEmpty) {
+      uri = Uri.https('www.google.com', '/search', {'q': raw});
+    } else if (uri.scheme.isEmpty) {
+      uri = Uri.https(uri.host, uri.path.isEmpty ? '/' : uri.path);
+    }
+    if (!const ['http', 'https'].contains(uri.scheme)) {
+      setState(() => _error = 'Only HTTP and HTTPS websites are supported.');
+      return;
+    }
+    FocusScope.of(context).unfocus();
+    setState(() { _error = null; _progress = 1; });
+    await _web.loadRequest(uri);
+  }
+
+  Future<void> _refreshNavigation() async {
+    final back = await _web.canGoBack();
+    final forward = await _web.canGoForward();
+    if (mounted) setState(() { _canBack = back; _canForward = forward; });
+  }
+
+  @override
+  void dispose() { _address.dispose(); super.dispose(); }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('JARVIS Browser'), actions: [
+        IconButton(tooltip: 'Reload', onPressed: () => _web.reload(), icon: const Icon(Icons.refresh)),
+      ]),
+      body: Column(children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+          child: TextField(
+            controller: _address,
+            keyboardType: TextInputType.url,
+            textInputAction: TextInputAction.go,
+            onSubmitted: (_) => _navigate(),
+            decoration: InputDecoration(
+              hintText: 'Search or enter website',
+              prefixIcon: const Icon(Icons.public),
+              suffixIcon: IconButton(onPressed: _navigate, icon: const Icon(Icons.arrow_forward)),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+            ),
+          ),
+        ),
+        if (_progress < 100) LinearProgressIndicator(value: _progress == 0 ? null : _progress / 100, minHeight: 2),
+        if (_error != null) MaterialBanner(
+          content: Text(_error!),
+          actions: [TextButton(onPressed: _navigate, child: const Text('Retry'))],
+        ),
+        Expanded(child: WebViewWidget(controller: _web)),
+        SafeArea(top: false, child: Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+          IconButton(onPressed: _canBack ? () async { await _web.goBack(); await _refreshNavigation(); } : null, icon: const Icon(Icons.arrow_back)),
+          IconButton(onPressed: _canForward ? () async { await _web.goForward(); await _refreshNavigation(); } : null, icon: const Icon(Icons.arrow_forward)),
+          IconButton(onPressed: () => _web.loadRequest(Uri.parse('https://www.google.com')), icon: const Icon(Icons.home_outlined)),
+          IconButton(onPressed: () => _web.reload(), icon: const Icon(Icons.refresh)),
+        ])),
+      ]),
+    );
+  }
+}
