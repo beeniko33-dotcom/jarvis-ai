@@ -255,14 +255,14 @@ needles = [
 ]
 for needle in needles:
     if needle in source:
-        source = source.replace(needle, needle + "\\n    " + registration, 1)
+        source = source.replace(needle, needle + "\n    " + registration, 1)
         break
 else:
-    pattern = r"(\\s*)return\\s+super\\.application\\("
+    pattern = r"(\s*)return\s+super\.application\("
     match = re.search(pattern, source)
     if not match:
         raise SystemExit("Unsupported generated AppDelegate.swift: no Flutter registration or superclass launch point.")
-    source = source[:match.start()] + match.group(1) + registration + "\\n" + source[match.start():]
+    source = source[:match.start()] + match.group(1) + registration + "\n" + source[match.start():]
 path.write_text(source)
 PY
 fi
