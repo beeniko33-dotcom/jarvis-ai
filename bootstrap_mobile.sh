@@ -241,13 +241,28 @@ APP_DELEGATE="$PROJECT_DIR/ios/Runner/AppDelegate.swift"
 if [[ -f "$APP_DELEGATE" ]] && ! grep -q "NikoCreatorEngine.register" "$APP_DELEGATE"; then
   python3 - "$APP_DELEGATE" <<'PY'
 from pathlib import Path
+import re
 import sys
+
 path = Path(sys.argv[1])
 source = path.read_text()
-needle = "GeneratedPluginRegistrant.register(with: self)"
-if needle not in source:
-    raise SystemExit("Could not find Flutter plugin registration in AppDelegate.swift")
-source = source.replace(needle, needle + chr(10) + "    NikoCreatorEngine.register(with: self.registrar(forPlugin: 'NikoCreatorEngine')!)")
+registration = 'NikoCreatorEngine.register(with: self.registrar(forPlugin: "NikoCreatorEngine")!)'
+# Flutter templates differ across SDK versions. Prefer the traditional plugin
+# registration point; otherwise inject immediately before the superclass launch.
+needles = [
+    "GeneratedPluginRegistrant.register(with: self)",
+    "GeneratedPluginRegistrant.register(with: self)",
+]
+for needle in needles:
+    if needle in source:
+        source = source.replace(needle, needle + "\\n    " + registration, 1)
+        break
+else:
+    pattern = r"(\\s*)return\\s+super\\.application\\("
+    match = re.search(pattern, source)
+    if not match:
+        raise SystemExit("Unsupported generated AppDelegate.swift: no Flutter registration or superclass launch point.")
+    source = source[:match.start()] + match.group(1) + registration + "\\n" + source[match.start():]
 path.write_text(source)
 PY
 fi
