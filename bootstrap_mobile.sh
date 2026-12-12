@@ -159,6 +159,8 @@ plist_path = project / "ios/Runner/Info.plist"
 with plist_path.open("rb") as source:
     info = plistlib.load(source)
 info["CFBundleDisplayName"] = "Niko AI + JARVIS"
+info["MinimumOSVersion"] = "12.0"
+info["UIRequiredDeviceCapabilities"] = ["arm64"]
 info["NSMicrophoneUsageDescription"] = (
     "JARVIS uses the microphone only when you activate voice input."
 )
@@ -225,6 +227,21 @@ gradle = "\n".join(gradle_lines) + "\n"
 gradle_path.write_text(gradle, encoding="utf-8")
 PY
 
+# Register the first-party Niko Creator MethodChannel in the generated iOS host.
+APP_DELEGATE="$PROJECT_DIR/ios/Runner/AppDelegate.swift"
+if [[ -f "$APP_DELEGATE" ]] && ! grep -q "NikoCreatorEngine.register" "$APP_DELEGATE"; then
+  python3 - "$APP_DELEGATE" <<'PY'
+from pathlib import Path
+import sys
+path = Path(sys.argv[1])
+source = path.read_text()
+needle = "GeneratedPluginRegistrant.register(with: self)"
+if needle not in source:
+    raise SystemExit("Could not find Flutter plugin registration in AppDelegate.swift")
+source = source.replace(needle, needle + "\\n    NikoCreatorEngine.register(with: self.registrar(forPlugin: \\"NikoCreatorEngine\\")!)")
+path.write_text(source)
+PY
+fi
 echo "Android and iOS native scaffolding regenerated."
 echo "Previous incomplete platform files are preserved in JarvisAppFlutter/.native-scaffold-backup/."
 echo "Next run: cd JarvisAppFlutter && flutter pub get"
