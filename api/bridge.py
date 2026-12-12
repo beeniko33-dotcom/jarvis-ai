@@ -24,7 +24,6 @@ from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
 from api.creative_studio import bridge_router, router as creative_router
-from api.media_providers import router as media_router
 
 ROOT = Path(__file__).resolve().parent.parent
 WEB_DIR = ROOT / "web"
@@ -274,6 +273,5 @@ def test_page():
 
 # Creative endpoints inherit the same bearer-token protection as other private APIs.
 app.include_router(creative_router, dependencies=[Depends(_require_auth)])
-app.include_router(media_router, dependencies=[Depends(_require_auth)])
 # The bridge has its own HMAC authentication and replay protection, not the owner bearer token.
 app.include_router(bridge_router)
