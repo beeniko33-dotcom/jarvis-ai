@@ -26,6 +26,10 @@ trap 'rm -rf "$TEMP_DIR"' EXIT
 GENERATED="$TEMP_DIR/jarvis_app_flutter"
 CUSTOM_KOTLIN_DIR="$TEMP_DIR/custom-kotlin"
 CUSTOM_KOTLIN_SOURCE="$PROJECT_DIR/android/app/src/main/kotlin"
+CUSTOM_IOS_SOURCE="$PROJECT_DIR/ios/Runner/NikoCreatorEngine.swift"
+if [[ -f "$CUSTOM_IOS_SOURCE" ]]; then
+  cp "$CUSTOM_IOS_SOURCE" "$TEMP_DIR/NikoCreatorEngine.swift"
+fi
 if [[ -d "$CUSTOM_KOTLIN_SOURCE" ]]; then
   mkdir -p "$CUSTOM_KOTLIN_DIR"
   cp -R "$CUSTOM_KOTLIN_SOURCE/." "$CUSTOM_KOTLIN_DIR/"
@@ -49,6 +53,11 @@ fi
 rm -rf "$PROJECT_DIR/android" "$PROJECT_DIR/ios"
 cp -R "$GENERATED/android" "$PROJECT_DIR/android"
 cp -R "$GENERATED/ios" "$PROJECT_DIR/ios"
+# Keep the native creator source in the compiled AppDelegate file so the generated
+# Xcode project needs no manually maintained PBX file-reference identifiers.
+if [[ -f "$TEMP_DIR/NikoCreatorEngine.swift" ]]; then
+  cat "$TEMP_DIR/NikoCreatorEngine.swift" >> "$PROJECT_DIR/ios/Runner/AppDelegate.swift"
+fi
 
 # Restore app-owned Kotlin sources after Flutter regenerates platform scaffolding.
 if [[ -d "$CUSTOM_KOTLIN_DIR" ]]; then
