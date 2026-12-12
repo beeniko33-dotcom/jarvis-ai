@@ -18,6 +18,29 @@ final class NikoCreatorEngine {
                     return
                 }
                 engine.render(title: title, script: script, result: result)
+            case "shareVideo":
+                guard let args = call.arguments as? [String: Any],
+                      let path = args["path"] as? String,
+                      FileManager.default.fileExists(atPath: path) else {
+                    result(FlutterError(code: "VIDEO_NOT_FOUND", message: "The rendered video could not be found.", details: nil))
+                    return
+                }
+                DispatchQueue.main.async {
+                    guard let root = UIApplication.shared.connectedScenes
+                        .compactMap({ $0 as? UIWindowScene })
+                        .flatMap({ $0.windows })
+                        .first(where: { $0.isKeyWindow })?.rootViewController else {
+                        result(FlutterError(code: "SHARE_UNAVAILABLE", message: "Could not open the iPhone share sheet.", details: nil))
+                        return
+                    }
+                    let sheet = UIActivityViewController(activityItems: [URL(fileURLWithPath: path)], applicationActivities: nil)
+                    if let popover = sheet.popoverPresentationController {
+                        popover.sourceView = root.view
+                        popover.sourceRect = CGRect(x: root.view.bounds.midX, y: root.view.bounds.midY, width: 0, height: 0)
+                    }
+                    root.present(sheet, animated: true)
+                    result(nil)
+                }
             case "readAloud":
                 let args = call.arguments as? [String: Any]
                 let text = args?["text"] as? String ?? ""
