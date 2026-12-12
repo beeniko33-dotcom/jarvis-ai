@@ -4,7 +4,7 @@ on:
   push:
     branches: [master, main, feat/personal-ai-os-foundation, feat/niko-native-creator-ios]
   pull_request:
-    branches: [master, main]
+    branches: [master, main, feat/personal-ai-os-foundation]
 
 permissions:
   contents: read
