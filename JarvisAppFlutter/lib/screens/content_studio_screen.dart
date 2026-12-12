@@ -218,7 +218,7 @@ class _ContentStudioScreenState extends State<ContentStudioScreen> {
     String? jobId;
     try {
       final brief = await _api.postJson('/creative/video-jobs', {
-        'prompt': _output.text.trim().substring(0, _output.text.trim().length.clamp(0, 2500)),
+        'prompt': _output.text.trim().substring(0, _output.text.trim().length > 2500 ? 2500 : _output.text.trim().length),
         'requested_by': 'owner',
         'mode': 'text_to_video',
         'duration_seconds': _videoDuration,
@@ -294,7 +294,7 @@ class _ContentStudioScreenState extends State<ContentStudioScreen> {
     setState(() => _mediaBusy = true);
     try {
       final result = await _api.postJson('/creative/media/voiceover', {
-        'text': text.substring(0, text.length.clamp(0, 3000)),
+        'text': text.substring(0, text.length > 3000 ? 3000 : text.length),
         'voice_id': voiceId,
         'confirmed': true,
       });
