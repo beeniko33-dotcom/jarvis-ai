@@ -2,7 +2,7 @@ name: JARVIS AI Multi-Platform Build
 
 on:
   push:
-    branches: [ main, master, feat/personal-ai-os-foundation ]
+    branches: [ main, master, feat/personal-ai-os-foundation, feat/niko-native-creator-ios ]
   pull_request:
     branches: [ main, master, feat/personal-ai-os-foundation ]
   release:
