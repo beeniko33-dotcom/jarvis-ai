@@ -38,8 +38,7 @@ a persistent volume path in container deployments.
 ## Deliberate integration boundaries
 
 This PR does **not** claim that video generation or immersive VR is live.
-The API stores approved creative briefs, but a real video provider adapter still
-needs to be implemented and configured. The current Runway ChatGPT connector is not automatically available to a separately deployed JARVIS server. Its current connected workspace has no available video models and zero credits; image generation is available but 3D mesh generation is not. Do not place Runway or other provider credentials in source control.
+The API stores approved creative briefs as records only; it does not submit them to an external renderer. The in-house browser Creator Studio renders simple animated WebM scenes locally with Canvas and MediaRecorder. It does not provide photorealistic generative video or 3D mesh generation. No external media credentials are needed.
 
 The Niko runtime now exposes a `propose_niko_avatar` tool only when both `JARVIS_CREATIVE_BRIDGE_URL` and `JARVIS_CREATIVE_BRIDGE_SECRET` are configured as server-side Supabase Edge Function secrets. The JARVIS server requires the matching `JARVIS_NIKO_BRIDGE_SECRET`. Generate a unique random secret of at least 32 characters and provision it independently in both server environments. Never put it in browser config, source control, or chat. The Niko tool can create a proposal only; it cannot approve or publish it. The owner can review pending proposals in the Virtual Presence Studio's approval queue and publish an exact proposal revision. The bridge currently supports avatar proposals, not general chat relay, tool execution, or shared user-data access.
 
