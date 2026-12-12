@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:audioplayers/audioplayers.dart';
+import '../services/api_service.dart';
 
 class ContentStudioScreen extends StatefulWidget {
   final String? initialPrompt;
@@ -16,14 +18,27 @@ class _ContentStudioScreenState extends State<ContentStudioScreen> {
   final _audience = TextEditingController();
   final _details = TextEditingController();
   final _output = TextEditingController();
+  final _voiceId = TextEditingController();
+  final _api = ApiService();
+  final _audioPlayer = AudioPlayer();
   static const _storage = FlutterSecureStorage();
   static const _draftsKey = 'jarvis_content_drafts_v1';
   String _type = _types.first;
   String _tone = 'Clear and engaging';
+  int _videoDuration = 5;
+  String _videoRatio = '16:9';
+  bool _mediaBusy = false;
+  Map<String, dynamic> _providers = {};
+  List<Map<String, dynamic>> _mediaJobs = [];
+  String? _videoJobId;
+  String? _videoStatus;
+  String? _videoUrl;
+  String? _mediaError;
 
   @override
   void initState() {
     super.initState();
+    _refreshMediaStatus();
     final prompt = widget.initialPrompt?.trim() ?? '';
     if (prompt.isNotEmpty) {
       final lower = prompt.toLowerCase();
@@ -155,21 +170,182 @@ class _ContentStudioScreenState extends State<ContentStudioScreen> {
     setState(() => _output.text = _buildDraft());
   }
 
+
+  Future<void> _refreshMediaStatus() async {
+    try {
+      final providers = await _api.getJson('/creative/media/providers');
+      final jobsResponse = await _api.getJson('/creative/media/jobs');
+      if (!mounted) return;
+      setState(() {
+        _providers = providers;
+        _mediaJobs = (jobsResponse['jobs'] as List<dynamic>? ?? [])
+            .whereType<Map>().map((row) => Map<String, dynamic>.from(row)).toList();
+        _mediaError = null;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _mediaError = error.toString());
+    }
+  }
+
+  Future<bool> _confirmMediaCost(String title, String message) async {
+    return await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(title),
+        content: Text(message),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Confirm')),
+        ],
+      ),
+    ) ?? false;
+  }
+
+  Future<void> _generateRunwayVideo() async {
+    if (_output.text.trim().length < 8) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Create or enter a video prompt first.')));
+      return;
+    }
+    final runway = _providers['runway'] as Map<String, dynamic>? ?? {};
+    if (runway['configured'] != true) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Runway is not configured on the JARVIS backend yet.')));
+      return;
+    }
+    final credits = _videoDuration * 9;
+    final usd = (credits * 0.01).toStringAsFixed(2);
+    setState(() { _mediaBusy = true; _mediaError = null; _videoUrl = null; _videoStatus = 'Preparing approval…'; });
+    String? jobId;
+    try {
+      final brief = await _api.postJson('/creative/video-jobs', {
+        'prompt': _output.text.trim().substring(0, _output.text.trim().length.clamp(0, 2500)),
+        'requested_by': 'owner',
+        'mode': 'text_to_video',
+        'duration_seconds': _videoDuration,
+        'aspect_ratio': _videoRatio,
+      });
+      jobId = brief['job_id']?.toString();
+      if (jobId == null || jobId.isEmpty) throw Exception('The backend did not return a video job ID.');
+      final accepted = await _confirmMediaCost(
+        'Confirm Runway video generation',
+        'Generate a $_videoDuration-second 720p Kling 3.0 Standard video without generated audio?\n\nEstimated charge: $credits credits (about $usd before tax). This is a paid provider request.',
+      );
+      if (!accepted) {
+        await _api.postJson('/creative/video-jobs/$jobId/cancel', {});
+        if (mounted) setState(() => _videoStatus = 'Cancelled before submission.');
+        return;
+      }
+      await _api.postJson('/creative/video-jobs/$jobId/approve', {});
+      final submitted = await _api.postJson('/creative/video-jobs/$jobId/render', {'confirmed_credits': credits});
+      if (!mounted) return;
+      setState(() {
+        _videoJobId = jobId;
+        _videoStatus = submitted['status']?.toString() ?? 'rendering';
+      });
+      await _refreshMediaStatus();
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Runway accepted the video job. Check its status to retrieve the result.')));
+    } catch (error) {
+      if (!mounted) return;
+      setState(() { _mediaError = error.toString(); _videoStatus = 'Not submitted'; });
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Video generation: $error')));
+    } finally {
+      if (mounted) setState(() => _mediaBusy = false);
+    }
+  }
+
+  Future<void> _checkRunwayVideo() async {
+    final jobId = _videoJobId;
+    if (jobId == null) return;
+    setState(() => _mediaBusy = true);
+    try {
+      final result = await _api.getJson('/creative/video-jobs/$jobId/render');
+      if (!mounted) return;
+      setState(() {
+        _videoStatus = result['status']?.toString();
+        _videoUrl = result['video_url']?.toString();
+      });
+      if (_videoUrl != null && _videoUrl!.isNotEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Video ready. Save it promptly; provider links are temporary.')));
+      }
+    } catch (error) {
+      if (mounted) setState(() => _mediaError = error.toString());
+    } finally {
+      if (mounted) setState(() => _mediaBusy = false);
+    }
+  }
+
+  Future<void> _generateElevenLabsVoiceover() async {
+    final text = _output.text.trim();
+    final voiceId = _voiceId.text.trim();
+    if (text.isEmpty || voiceId.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Enter narration text and an ElevenLabs voice ID.')));
+      return;
+    }
+    final eleven = _providers['elevenlabs'] as Map<String, dynamic>? ?? {};
+    if (eleven['configured'] != true) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('ElevenLabs is not configured on the JARVIS backend yet.')));
+      return;
+    }
+    final accepted = await _confirmMediaCost(
+      'Confirm ElevenLabs voiceover',
+      'Generate an MP3 voiceover from ${text.length} characters using your selected voice. This consumes your ElevenLabs account quota or credits. Continue?',
+    );
+    if (!accepted) return;
+    setState(() => _mediaBusy = true);
+    try {
+      final result = await _api.postJson('/creative/media/voiceover', {
+        'text': text.substring(0, text.length.clamp(0, 3000)),
+        'voice_id': voiceId,
+        'confirmed': true,
+      });
+      final encoded = result['audio_base64']?.toString() ?? '';
+      if (encoded.isEmpty) throw Exception('ElevenLabs returned no audio data.');
+      final bytes = base64Decode(encoded);
+      await _audioPlayer.play(BytesSource(bytes, mimeType: 'audio/mpeg'));
+      await _refreshMediaStatus();
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('ElevenLabs voiceover generated and playing.')));
+    } catch (error) {
+      if (mounted) {
+        setState(() => _mediaError = error.toString());
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Voiceover generation: $error')));
+      }
+    } finally {
+      if (mounted) setState(() => _mediaBusy = false);
+    }
+  }
+
   @override
-  void dispose() { _topic.dispose(); _audience.dispose(); _details.dispose(); _output.dispose(); super.dispose(); }
+  void dispose() { _topic.dispose(); _audience.dispose(); _details.dispose(); _output.dispose(); _voiceId.dispose(); _audioPlayer.dispose(); super.dispose(); }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Content Studio'), actions: [
+      appBar: AppBar(title: const Text('Niko Studio'), actions: [
         IconButton(tooltip: 'Saved drafts', onPressed: _showSavedDrafts, icon: const Icon(Icons.folder_open)),
         IconButton(tooltip: 'Copy draft', onPressed: _output.text.isEmpty ? null : () => Clipboard.setData(ClipboardData(text: _output.text)), icon: const Icon(Icons.copy)),
         IconButton(tooltip: 'Use draft in JARVIS chat', onPressed: _output.text.isEmpty ? null : () => Navigator.of(context).pop(_output.text), icon: const Icon(Icons.send)),
       ]),
       body: ListView(padding: const EdgeInsets.all(16), children: [
-        const Text('Create a structured first draft', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+        const Text('Niko Studio · Creative production', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
         const SizedBox(height: 6),
-        const Text('Works offline with reusable templates. These are drafting tools, not a connected generative AI or media-rendering service.', style: TextStyle(color: Colors.white60)),
+        const Text('Draft scripts offline, then use the connected JARVIS backend for approved Runway video rendering and ElevenLabs voiceovers. Provider keys remain server-side.', style: TextStyle(color: Colors.white60)),
+        const SizedBox(height: 18),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('Provider connection', style: TextStyle(fontWeight: FontWeight.bold)),
+              const SizedBox(height: 8),
+              Text('Runway video: ${(_providers['runway'] as Map<String, dynamic>?)?['configured'] == true ? 'Connected' : 'Not configured'}'),
+              Text('ElevenLabs voice: ${(_providers['elevenlabs'] as Map<String, dynamic>?)?['configured'] == true ? 'Connected' : 'Not configured'}'),
+              if (_mediaError != null) Text(_mediaError!, style: const TextStyle(color: Colors.orangeAccent)),
+              Align(alignment: Alignment.centerRight, child: TextButton.icon(
+                onPressed: _mediaBusy ? null : _refreshMediaStatus,
+                icon: const Icon(Icons.refresh), label: const Text('Refresh status'),
+              )),
+            ]),
+          ),
+        ),
         const SizedBox(height: 18),
         DropdownButtonFormField<String>(value: _type, decoration: const InputDecoration(labelText: 'Content type', border: OutlineInputBorder()), items: _types.map((type) => DropdownMenuItem(value: type, child: Text(type))).toList(), onChanged: (value) { if (value != null) setState(() => _type = value); }),
         const SizedBox(height: 12),
@@ -193,6 +369,63 @@ class _ContentStudioScreenState extends State<ContentStudioScreen> {
             OutlinedButton.icon(onPressed: () => Clipboard.setData(ClipboardData(text: _output.text)), icon: const Icon(Icons.copy), label: const Text('Copy draft')),
             OutlinedButton.icon(onPressed: () => Navigator.of(context).pop(_output.text), icon: const Icon(Icons.send), label: const Text('Use in chat')),
           ]),
+          const SizedBox(height: 20),
+          const Divider(),
+          const Text('Video production · Runway', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 8),
+          DropdownButtonFormField<int>(
+            value: _videoDuration,
+            decoration: const InputDecoration(labelText: 'Video length', border: OutlineInputBorder()),
+            items: const [
+              DropdownMenuItem(value: 5, child: Text('5 seconds · 45 credits · about $0.45')),
+              DropdownMenuItem(value: 10, child: Text('10 seconds · 90 credits · about $0.90')),
+            ],
+            onChanged: _mediaBusy ? null : (value) { if (value != null) setState(() => _videoDuration = value); },
+          ),
+          const SizedBox(height: 10),
+          DropdownButtonFormField<String>(
+            value: _videoRatio,
+            decoration: const InputDecoration(labelText: 'Video aspect ratio', border: OutlineInputBorder()),
+            items: const [
+              DropdownMenuItem(value: '16:9', child: Text('Landscape 16:9')),
+              DropdownMenuItem(value: '9:16', child: Text('Portrait 9:16')),
+              DropdownMenuItem(value: '1:1', child: Text('Square 1:1')),
+            ],
+            onChanged: _mediaBusy ? null : (value) { if (value != null) setState(() => _videoRatio = value); },
+          ),
+          const SizedBox(height: 10),
+          FilledButton.icon(
+            onPressed: _mediaBusy ? null : _generateRunwayVideo,
+            icon: const Icon(Icons.movie_creation_outlined),
+            label: Text(_mediaBusy ? 'Working…' : 'Generate video (paid)'),
+          ),
+          if (_videoJobId != null) ...[
+            Text('Video job: $_videoStatus'),
+            OutlinedButton.icon(onPressed: _mediaBusy ? null : _checkRunwayVideo, icon: const Icon(Icons.refresh), label: const Text('Check video status')),
+          ],
+          if (_videoUrl != null) SelectableText('Video result: $_videoUrl'),
+          const SizedBox(height: 20),
+          const Divider(),
+          const Text('Voiceover production · ElevenLabs', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 8),
+          TextField(controller: _voiceId, decoration: const InputDecoration(labelText: 'ElevenLabs voice ID', hintText: 'Paste a voice ID from your account', border: OutlineInputBorder())),
+          const SizedBox(height: 8),
+          FilledButton.icon(
+            onPressed: _mediaBusy ? null : _generateElevenLabsVoiceover,
+            icon: const Icon(Icons.record_voice_over),
+            label: const Text('Generate and play voiceover'),
+          ),
+          OutlinedButton.icon(onPressed: _audioPlayer.state == PlayerState.playing ? () => _audioPlayer.pause() : () => _audioPlayer.resume(), icon: const Icon(Icons.pause), label: const Text('Pause / resume audio')),
+          if (_mediaJobs.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            const Text('Recent voiceover jobs', style: TextStyle(fontWeight: FontWeight.bold)),
+            ..._mediaJobs.take(5).map((job) => ListTile(
+              dense: true,
+              leading: const Icon(Icons.audio_file),
+              title: Text(job['kind']?.toString() ?? 'Media job'),
+              subtitle: Text('${job['status']} · ${job['created_at']}'),
+            )),
+          ],
         ],
       ]),
     );
