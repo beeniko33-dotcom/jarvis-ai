@@ -247,7 +247,7 @@ source = path.read_text()
 needle = "GeneratedPluginRegistrant.register(with: self)"
 if needle not in source:
     raise SystemExit("Could not find Flutter plugin registration in AppDelegate.swift")
-source = source.replace(needle, needle + "\\n    NikoCreatorEngine.register(with: self.registrar(forPlugin: \\"NikoCreatorEngine\\")!)")
+source = source.replace(needle, needle + chr(10) + "    NikoCreatorEngine.register(with: self.registrar(forPlugin: 'NikoCreatorEngine')!)")
 path.write_text(source)
 PY
 fi
