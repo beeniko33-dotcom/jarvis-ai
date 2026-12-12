@@ -55,7 +55,7 @@ cp -R "$GENERATED/android" "$PROJECT_DIR/android"
 cp -R "$GENERATED/ios" "$PROJECT_DIR/ios"
 # Keep the native creator source in the compiled AppDelegate file so the generated
 # Xcode project needs no manually maintained PBX file-reference identifiers.
-if [[ -f "$TEMP_DIR/NikoCreatorEngine.swift" ]]; then
+if [[ -f "$TEMP_DIR/NikoCreatorEngine.swift" ]] && ! grep -q "final class NikoCreatorEngine" "$PROJECT_DIR/ios/Runner/AppDelegate.swift"; then
   cat "$TEMP_DIR/NikoCreatorEngine.swift" >> "$PROJECT_DIR/ios/Runner/AppDelegate.swift"
 fi
 
