@@ -377,8 +377,8 @@ class _ContentStudioScreenState extends State<ContentStudioScreen> {
             value: _videoDuration,
             decoration: const InputDecoration(labelText: 'Video length', border: OutlineInputBorder()),
             items: const [
-              DropdownMenuItem(value: 5, child: Text('5 seconds · 45 credits · about $0.45')),
-              DropdownMenuItem(value: 10, child: Text('10 seconds · 90 credits · about $0.90')),
+              DropdownMenuItem(value: 5, child: Text('5 seconds · 45 credits · about \$0.45')),
+              DropdownMenuItem(value: 10, child: Text('10 seconds · 90 credits · about \$0.90')),
             ],
             onChanged: _mediaBusy ? null : (value) { if (value != null) setState(() => _videoDuration = value); },
           ),
