@@ -168,7 +168,7 @@ plist_path = project / "ios/Runner/Info.plist"
 with plist_path.open("rb") as source:
     info = plistlib.load(source)
 info["CFBundleDisplayName"] = "Niko AI + JARVIS"
-info["MinimumOSVersion"] = "12.0"
+info["MinimumOSVersion"] = "13.0"
 info["UIRequiredDeviceCapabilities"] = ["arm64"]
 info["NSMicrophoneUsageDescription"] = (
     "JARVIS uses the microphone only when you activate voice input."
