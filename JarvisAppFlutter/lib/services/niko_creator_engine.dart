@@ -11,6 +11,10 @@ class NikoCreatorEngine {
     return result;
   }
 
+  static Future<void> shareVideo(String path) async {
+    await _channel.invokeMethod<void>('shareVideo', {'path': path});
+  }
+
   static Future<void> readAloud(String text) async {
     if (text.trim().isEmpty) return;
     await _channel.invokeMethod<void>('readAloud', {'text': text});
