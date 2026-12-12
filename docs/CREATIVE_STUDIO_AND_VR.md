@@ -54,3 +54,14 @@ The browser viewer includes a procedural 3D preview and WebXR entry path, but he
 - Existing paper-only Forex, kill-switch, no-production-deploy, and no-spend rules remain unchanged.
 - The current JARVIS API is single-user. Do not expose these records to multiple tenants
   until account identity and tenant isolation are independently implemented.
+
+
+## Niko Studio media providers
+
+The FastAPI bridge includes server-side adapters for Runway Kling 3.0 Standard text-to-video and ElevenLabs Flash v2.5 text-to-speech. Configure `RUNWAYML_API_SECRET` and `ELEVENLABS_API_KEY` only in the backend environment; never ship either value in Flutter, web assets, or a mobile build.
+
+Runway rendering follows the existing creative brief queue: create a brief, record owner approval, then submit a render request with the exact credit confirmation. The adapter uses 9 credits per second for Kling 3.0 Standard with generated audio disabled. A 5-second clip is 45 credits ($0.45) and a 10-second clip is 90 credits ($0.90), before tax. Kling 3.0 Standard accepts 3–15 seconds; the mobile UI currently offers 5 or 10 seconds. Runway task output URLs are temporary, so download results promptly.
+
+ElevenLabs voiceover requests require a voice ID and a separate explicit confirmation. The adapter returns MP3 bytes as base64 for playback by the mobile app. Usage is billed against the configured ElevenLabs account quota or credits; exact account-specific cost depends on the plan and model.
+
+Private routes are protected by the existing JARVIS bearer-token dependency. Provider credentials are never returned by capability/status endpoints. The provider tests use mocked provider responses and do not spend credits.
