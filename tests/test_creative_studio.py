@@ -14,6 +14,8 @@ from api import bridge
 def creative_client(tmp_path, monkeypatch):
     monkeypatch.setenv("JARVIS_ENV", "development")
     monkeypatch.delenv("JARVIS_API_TOKEN", raising=False)
+    monkeypatch.delenv("RUNWAYML_API_SECRET", raising=False)
+    monkeypatch.delenv("ELEVENLABS_API_KEY", raising=False)
     monkeypatch.setenv("JARVIS_CREATIVE_DB", str(tmp_path / "creative.sqlite3"))
     with TestClient(bridge.app) as client:
         yield client
@@ -32,7 +34,9 @@ def test_creative_routes_require_auth_in_production(creative_client, monkeypatch
 def test_capabilities_are_honest_and_fail_closed(creative_client):
     result = creative_client.get("/creative/capabilities").json()
     assert result["video_request_queue"] == "available"
-    assert result["video_generation"] == "not_configured"
+    assert result["video_generation"] == "adapter_installed_provider_key_missing"
+    assert result["voice_generation"] == "adapter_installed_provider_key_missing"
+    assert result["provider_adapter"] == "runway_and_elevenlabs_installed"
     assert result["immersive_runtime"] == "webxr_browser_path_implemented_hardware_unverified"
     assert result["niko_runtime_bridge"] == "hmac_receiver_implemented_awaiting_secret_configuration"
     assert result["bridge_secret_configured"] is False

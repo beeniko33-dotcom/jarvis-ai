@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter_tts/flutter_tts.dart';
 
 class ContentStudioScreen extends StatefulWidget {
   final String? initialPrompt;
@@ -16,14 +18,32 @@ class _ContentStudioScreenState extends State<ContentStudioScreen> {
   final _audience = TextEditingController();
   final _details = TextEditingController();
   final _output = TextEditingController();
+  final _tts = FlutterTts();
   static const _storage = FlutterSecureStorage();
   static const _draftsKey = 'jarvis_content_drafts_v1';
   String _type = _types.first;
   String _tone = 'Clear and engaging';
+  bool _speaking = false;
+  bool _previewRunning = false;
+  int _previewScene = 0;
+  Timer? _previewTimer;
+
+  List<String> get _scenes {
+    final topic = _topic.text.trim().isEmpty ? 'Your idea' : _topic.text.trim();
+    return [
+      'HOOK · Introduce $topic with a memorable question.',
+      'PROBLEM · Show the challenge your audience wants to solve.',
+      'SOLUTION · Explain three useful points with clear examples.',
+      'TAKEAWAY · Summarize the lesson and give viewers one next step.',
+    ];
+  }
 
   @override
   void initState() {
     super.initState();
+    _tts.setStartHandler(() { if (mounted) setState(() => _speaking = true); });
+    _tts.setCompletionHandler(() { if (mounted) setState(() => _speaking = false); });
+    _tts.setCancelHandler(() { if (mounted) setState(() => _speaking = false); });
     final prompt = widget.initialPrompt?.trim() ?? '';
     if (prompt.isNotEmpty) {
       final lower = prompt.toLowerCase();
@@ -155,21 +175,75 @@ class _ContentStudioScreenState extends State<ContentStudioScreen> {
     setState(() => _output.text = _buildDraft());
   }
 
+
+  Future<void> _speakDraft() async {
+    if (_output.text.trim().isEmpty) return;
+    await _tts.setLanguage('en-US');
+    await _tts.setSpeechRate(0.48);
+    await _tts.speak(_output.text);
+  }
+
+  Future<void> _stopSpeaking() async {
+    await _tts.stop();
+    if (mounted) setState(() => _speaking = false);
+  }
+
+  void _startStoryboardPreview() {
+    if (_previewRunning) {
+      _previewTimer?.cancel();
+      setState(() => _previewRunning = false);
+      return;
+    }
+    setState(() { _previewScene = 0; _previewRunning = true; });
+    _previewTimer = Timer.periodic(const Duration(seconds: 3), (timer) {
+      if (!mounted) { timer.cancel(); return; }
+      if (_previewScene >= 3) {
+        timer.cancel();
+        setState(() => _previewRunning = false);
+      } else {
+        setState(() => _previewScene += 1);
+      }
+    });
+  }
+
   @override
-  void dispose() { _topic.dispose(); _audience.dispose(); _details.dispose(); _output.dispose(); super.dispose(); }
+  void dispose() {
+    _previewTimer?.cancel();
+    _topic.dispose();
+    _audience.dispose();
+    _details.dispose();
+    _output.dispose();
+    _tts.stop();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Content Studio'), actions: [
+      appBar: AppBar(title: const Text('Niko Creator Studio'), actions: [
         IconButton(tooltip: 'Saved drafts', onPressed: _showSavedDrafts, icon: const Icon(Icons.folder_open)),
         IconButton(tooltip: 'Copy draft', onPressed: _output.text.isEmpty ? null : () => Clipboard.setData(ClipboardData(text: _output.text)), icon: const Icon(Icons.copy)),
         IconButton(tooltip: 'Use draft in JARVIS chat', onPressed: _output.text.isEmpty ? null : () => Navigator.of(context).pop(_output.text), icon: const Icon(Icons.send)),
       ]),
       body: ListView(padding: const EdgeInsets.all(16), children: [
-        const Text('Create a structured first draft', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+        const Text('Create on this device', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
         const SizedBox(height: 6),
-        const Text('Works offline with reusable templates. These are drafting tools, not a connected generative AI or media-rendering service.', style: TextStyle(color: Colors.white60)),
+        const Text('Build scripts and storyboards offline, preview scenes, and read narration with your phone’s built-in voice. No paid media provider, API key or credit charge.', style: TextStyle(color: Colors.white60)),
+        const SizedBox(height: 18),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: const [
+              Text('Built-in creative tools', style: TextStyle(fontWeight: FontWeight.bold)),
+              SizedBox(height: 8),
+              Text('• Script, hook and content outline builder'),
+              Text('• Four-scene storyboard and visual direction'),
+              Text('• On-device text-to-speech narration'),
+              Text('• Private drafts stored on this device'),
+              Text('• Copy content into Niko or JARVIS chat'),
+            ]),
+          ),
+        ),
         const SizedBox(height: 18),
         DropdownButtonFormField<String>(value: _type, decoration: const InputDecoration(labelText: 'Content type', border: OutlineInputBorder()), items: _types.map((type) => DropdownMenuItem(value: type, child: Text(type))).toList(), onChanged: (value) { if (value != null) setState(() => _type = value); }),
         const SizedBox(height: 12),
@@ -193,6 +267,36 @@ class _ContentStudioScreenState extends State<ContentStudioScreen> {
             OutlinedButton.icon(onPressed: () => Clipboard.setData(ClipboardData(text: _output.text)), icon: const Icon(Icons.copy), label: const Text('Copy draft')),
             OutlinedButton.icon(onPressed: () => Navigator.of(context).pop(_output.text), icon: const Icon(Icons.send), label: const Text('Use in chat')),
           ]),
+          const SizedBox(height: 20),
+          const Divider(),
+          const Text('Storyboard preview', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 10),
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 450),
+            child: Card(
+              key: ValueKey(_previewScene),
+              color: const Color(0xFF17243A),
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('SCENE ${_previewScene + 1} / 4', style: const TextStyle(color: Colors.tealAccent, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 12),
+                  Text(_scenes[_previewScene], style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
+                ]),
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          FilledButton.tonalIcon(
+            onPressed: _startStoryboardPreview,
+            icon: Icon(_previewRunning ? Icons.stop : Icons.play_arrow),
+            label: Text(_previewRunning ? 'Stop preview' : 'Play storyboard preview'),
+          ),
+          OutlinedButton.icon(
+            onPressed: _speaking ? _stopSpeaking : _speakDraft,
+            icon: Icon(_speaking ? Icons.stop : Icons.record_voice_over),
+            label: Text(_speaking ? 'Stop narration' : 'Read aloud on this device'),
+          ),
         ],
       ]),
     );

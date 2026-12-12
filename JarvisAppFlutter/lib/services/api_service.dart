@@ -56,6 +56,33 @@ class ApiService {
     return headers;
   }
 
+  Future<Map<String, dynamic>> getJson(String path) async {
+    final response = await http.get(Uri.parse('$_baseUrl$path'), headers: _headers)
+        .timeout(const Duration(seconds: 30));
+    final decoded = response.body.isEmpty ? <String, dynamic>{} :
+        jsonDecode(response.body) as Map<String, dynamic>;
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      final detail = decoded['detail']?.toString() ?? 'HTTP ${response.statusCode}';
+      throw Exception(detail);
+    }
+    return decoded;
+  }
+
+  Future<Map<String, dynamic>> postJson(String path, Map<String, dynamic> body) async {
+    final response = await http.post(
+      Uri.parse('$_baseUrl$path'),
+      headers: _headers,
+      body: jsonEncode(body),
+    ).timeout(const Duration(seconds: 90));
+    final decoded = response.body.isEmpty ? <String, dynamic>{} :
+        jsonDecode(response.body) as Map<String, dynamic>;
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      final detail = decoded['detail']?.toString() ?? 'HTTP ${response.statusCode}';
+      throw Exception(detail);
+    }
+    return decoded;
+  }
+
   Future<void> _saveLocalMessage(String role, String content) async {
     try {
       final raw = await _secureStorage.read(key: _historyKey);

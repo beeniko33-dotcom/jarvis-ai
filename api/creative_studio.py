@@ -163,12 +163,14 @@ class WorldRequest(BaseModel):
 @router.get("/creative/capabilities")
 def creative_capabilities():
     """Report implemented primitives separately from unavailable generation services."""
-    provider = os.getenv("JARVIS_VIDEO_PROVIDER", "disabled").strip().lower()
+    runway_ready = bool(os.getenv("RUNWAYML_API_SECRET", "").strip())
+    elevenlabs_ready = bool(os.getenv("ELEVENLABS_API_KEY", "").strip())
     return {
         "video_request_queue": "available",
-        "video_generation": "not_configured",
-        "configured_provider": provider if provider != "disabled" else None,
-        "provider_adapter": "not_installed",
+        "video_generation": "ready" if runway_ready else "adapter_installed_provider_key_missing",
+        "voice_generation": "ready" if elevenlabs_ready else "adapter_installed_provider_key_missing",
+        "configured_provider": ["runway"] if runway_ready else [],
+        "provider_adapter": "runway_and_elevenlabs_installed",
         "avatar_profiles": "available",
         "avatar_self_customization": "proposal_only",
         "avatar_publication": "owner_approval_required",
@@ -177,7 +179,8 @@ def creative_capabilities():
         "niko_runtime_bridge": "hmac_receiver_implemented_awaiting_secret_configuration",
         "bridge_secret_configured": bool(os.getenv("JARVIS_NIKO_BRIDGE_SECRET", "").strip()),
         "notes": [
-            "Video requests are stored for approval; no paid provider is called.",
+            "Runway rendering requires an approved brief, a configured API key, and exact credit confirmation.",
+            "ElevenLabs voice generation requires a configured API key and explicit per-request confirmation.",
             "Avatar changes remain drafts until approved.",
             "World records are scene manifests, not a live VR session.",
         ],
