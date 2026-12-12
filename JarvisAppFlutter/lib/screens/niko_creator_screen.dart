@@ -83,6 +83,8 @@ class _NikoCreatorScreenState extends State<NikoCreatorScreen> {
               const SizedBox(height: 10),
               const Text('Saved video file'),
               SelectableText(_videoPath!, style: const TextStyle(fontSize: 12)),
+              const SizedBox(height: 10),
+              OutlinedButton.icon(onPressed: () => NikoCreatorEngine.shareVideo(_videoPath!), icon: const Icon(Icons.ios_share), label: const Text('Export / share video')),
             ],
           ]))),
           const SizedBox(height: 12),
