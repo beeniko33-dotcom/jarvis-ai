@@ -2,11 +2,13 @@
 # Build JARVIS IPA (iOS)
 # Run on macOS with Xcode and Flutter installed
 
-set -e
+set -euo pipefail
 
 echo "Building JARVIS iOS IPA..."
 
-cd /workspaces/jarvis-ai/JarvisAppFlutter
+ROOT_DIR="$(cd "$(dirname "$0")" && pwd)"
+bash "$ROOT_DIR/bootstrap_mobile.sh"
+cd "$ROOT_DIR/JarvisAppFlutter"
 
 echo "1. Getting dependencies..."
 flutter pub get

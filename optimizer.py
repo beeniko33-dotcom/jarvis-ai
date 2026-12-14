@@ -27,11 +27,11 @@ class Optimizer:
         })
         if feedback and "bad" in feedback.lower():
             print("Self-improving based on feedback")
-        print(f"Optimization cycle completed at {timestamp}")
+        print(f"Performance review recorded at {timestamp}; no source code was changed.")
 
     def get_stats(self):
         return {
             "error_count": self.error_count,
             "optimization_cycles": len(self.optimization_log),
-            "status": "Optimal" if self.error_count < 5 else "Degraded"
+            "status": "No automatic code optimization; review required" if self.error_count < 5 else "Degraded"
         }

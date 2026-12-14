@@ -6,14 +6,13 @@ block_cipher = None
 
 a = Analysis(
     ['jarvis_standalone.py'],
-    pathex=['/workspaces/jarvis-ai'],
+    pathex=['.'],
     binaries=[],
     datas=[
         ('web', 'web'),
         ('core', 'core'),
-        ('chroma_db', 'chroma_db'),
     ],
-    hiddenimports=['core.agent', 'core.memory', 'core.brain', 'optimizer', 'psutil', 'speech_recognition', 'pyttsx3'],
+    hiddenimports=['core.brain', 'psutil', 'ollama', 'pyttsx3'],
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],

@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>JARVIS + Niko | Virtual Presence Studio</title>
+<style>
+:root{color-scheme:dark;--bg:#07111f;--panel:#101e30;--line:#263d58;--muted:#9bb0c8;--cyan:#8ccfff;--teal:#5ed5bd}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 50% 0,#163454,#07111f 55%);color:#edf5ff;font:15px system-ui,sans-serif}
+main{max-width:1120px;margin:auto;padding:24px}h1{font-size:clamp(25px,4vw,40px);margin:4px 0}p,.muted{color:var(--muted)}.layout{display:grid;grid-template-columns:1.4fr 1fr;gap:16px;margin-top:20px}
+.panel{background:#101e30eF;border:1px solid var(--line);border-radius:18px;padding:16px;box-shadow:0 14px 40px #0004}
+canvas{width:100%;height:420px;display:block;border-radius:12px;background:radial-gradient(ellipse at center,#1c3651,#081321 70%);touch-action:pan-y}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row>*{flex:1}
+input,select,textarea,button{font:inherit;border-radius:10px;border:1px solid var(--line);padding:10px;background:#0a1726;color:#edf5ff;width:100%;margin:5px 0}
+button{cursor:pointer;background:#174a70;border-color:#2b719e;font-weight:650}button.secondary{background:#173b3b;border-color:#2e786e}button:disabled{opacity:.45;cursor:not-allowed}
+label{display:block;color:#c6d7e8;font-size:13px;margin-top:8px}.status{min-height:24px;color:var(--teal);font-size:13px;white-space:pre-wrap}
+small{color:var(--muted)}.tabs{display:flex;gap:6px;margin:12px 0}.tabs button{width:auto;flex:1}.hidden{display:none}.avatarcard{border:1px solid var(--line);border-radius:12px;padding:10px;margin:8px 0}
+@media(max-width:800px){.layout{grid-template-columns:1fr}canvas{height:330px}}
+</style>
+</head>
+<body>
+<main>
+  <p>DUAL-AI VIRTUAL PRESENCE</p>
+  <h1>JARVIS + Niko Virtual Studio</h1>
+  <p>Customize two distinct AI identities, preview their 3D forms and enter a shared WebXR room on a compatible headset/browser.</p>
+  <section class="panel">
+    <label for="token">JARVIS API bearer token (kept in this tab only)</label>
+    <div class="row"><input id="token" type="password" autocomplete="off" placeholder="Paste local API token"><button id="connect">Connect</button></div>
+    <div id="status" class="status">Not connected. Start the JARVIS API and connect with its bearer token.</div>
+  </section>
+  <div class="layout">
+    <section class="panel">
+      <h2>Shared 3D presence</h2>
+      <canvas id="scene" aria-label="3D preview of JARVIS and Niko AI avatars"></canvas>
+      <div class="row"><button id="vr" disabled>Enter VR</button><button id="refresh" class="secondary" disabled>Refresh avatars</button></div>
+      <small>VR requires a secure HTTPS origin, WebXR support and a compatible headset. Otherwise use the interactive 3D preview.</small>
+      <div id="avatars"></div>
+      <div id="pendingProposals"></div>
+    </section>
+    <section class="panel">
+      <div class="tabs"><button data-tab="avatar">Avatar lab</button><button data-tab="video">Video studio</button><button data-tab="world">World builder</button></div>
+      <div id="avatar" class="tab">
+        <h3>Propose a personalized body</h3>
+        <label>AI identity</label><select id="agent"><option value="jarvis">JARVIS</option><option value="niko">Niko AI</option></select>
+        <label>Display name</label><input id="display" value="JARVIS">
+        <label>Body archetype</label><select id="body"><option value="sleek_humanoid">Sleek humanoid</option><option value="adaptive_humanoid">Adaptive humanoid</option><option value="robotic">Robotic</option><option value="abstract">Abstract</option></select>
+        <label>Primary colour</label><input id="colour" type="color" value="#163b68">
+        <label>Secondary colour</label><input id="colour2" type="color" value="#8ccbff">
+        <label>Voice personality</label><input id="voice" value="calm_precise">
+        <label>Movement style</label><input id="motion" value="measured">
+        <label>Home environment</label><input id="environment" value="orbital_command_deck">
+        <button id="propose">Save as proposal</button>
+        <small>Changes stay drafts until the owner approves them. An AI may also submit its own proposal through the authenticated API.</small>
+        <div id="proposalStatus" class="status"></div>
+      </div>
+      <div id="video" class="tab hidden">
+        <h3>AI video studio</h3>
+        <label>Video brief</label><textarea id="prompt" rows="5" placeholder="Describe the video, scenes, camera movement, mood and sound..."></textarea>
+        <div class="row"><select id="mode"><option value="text_to_video">Text to video</option><option value="image_to_video">Image to video</option><option value="video_edit">Video edit</option></select><select id="ratio"><option>16:9</option><option>9:16</option><option>1:1</option></select></div>
+        <label>Duration in seconds</label><input id="duration" type="number" min="1" max="60" value="10"><label>Optional reference asset URL (HTTPS)</label><input id="referenceAsset" type="url" placeholder="https://.../reference.mp4 or .png">
+        <button id="queueVideo">Queue video brief</button>
+        <div id="videoStatus" class="status"></div>
+        <small>This saves a request for approval. Video rendering remains unavailable until a real provider adapter is installed and configured.</small>
+      </div>
+      <div id="world" class="tab hidden">
+        <h3>Shared virtual world</h3>
+        <label>World name</label><input id="worldName" value="JARVIS + Niko command room">
+        <label>Environment</label><select id="worldType"><option value="command_center">Command center</option><option value="studio">Creative studio</option><option value="library">Knowledge library</option><option value="neutral_space">Neutral space</option><option value="custom">Custom</option></select>
+        <label>Description</label><textarea id="worldDescription" rows="3">A shared workspace for both AI workmates.</textarea>
+        <button id="createWorld" class="secondary">Create world manifest</button>
+        <div id="worldStatus" class="status"></div>
+        <small>World manifests can later be connected to approved GLB/glTF assets, spatial audio and richer interaction.</small>
+      </div>
+    </section>
+  </div>
+</main>
+<script>
+(() => {
+const $ = id => document.getElementById(id);
+const status = (id,msg) => $(id).textContent=msg;
+let profiles={jarvis:{palette:["#163B68","#8CCBFF"]},niko:{palette:["#087F73","#E4B65A"]}};
+let gl,program,locations,session=null,refSpace=null,raf=0;
+const canvas=$("scene");
+const vertex = new Float32Array([
+-1,-1,-1, 1,-1,-1, 1,1,-1, -1,1,-1,
+-1,-1,1, 1,-1,1, 1,1,1, -1,1,1
+]);
+const indices = new Uint16Array([0,1,2,0,2,3,4,6,5,4,7,6,0,4,5,0,5,1,3,2,6,3,6,7,1,5,6,1,6,2,0,3,7,0,7,4]);
+function matMul(a,b){const o=new Float32Array(16);for(let c=0;c<4;c++)for(let r=0;r<4;r++)o[c*4+r]=a[r]*b[c*4]+a[4+r]*b[c*4+1]+a[8+r]*b[c*4+2]+a[12+r]*b[c*4+3];return o}
+function translate(x,y,z){const m=identity();m[12]=x;m[13]=y;m[14]=z;return m}
+function scale(x,y,z){const m=identity();m[0]=x;m[5]=y;m[10]=z;return m}
+function identity(){return new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1])}
+function perspective(fov,aspect,near,far){const f=1/Math.tan(fov/2),nf=1/(near-far),m=new Float32Array(16);m[0]=f/aspect;m[5]=f;m[10]=(far+near)*nf;m[11]=-1;m[14]=2*far*near*nf;return m}
+function shader(type,src){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s}
+function initGL(){gl=canvas.getContext("webgl",{xrCompatible:true,antialias:true});if(!gl)throw Error("WebGL is unavailable");program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,"attribute vec3 p; uniform mat4 mvp; void main(){gl_Position=mvp*vec4(p,1.0);}"));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,"precision mediump float; uniform vec4 tint; void main(){gl_FragColor=tint;}"));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.useProgram(program);locations={p:gl.getAttribLocation(program,"p"),mvp:gl.getUniformLocation(program,"mvp"),tint:gl.getUniformLocation(program,"tint")};const vb=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,vb);gl.bufferData(gl.ARRAY_BUFFER,vertex,gl.STATIC_DRAW);gl.enableVertexAttribArray(locations.p);gl.vertexAttribPointer(locations.p,3,gl.FLOAT,false,0,0);const ib=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.STATIC_DRAW);gl.enable(gl.DEPTH_TEST);gl.enable(gl.CULL_FACE);}
+function hexColor(hex){const h=(hex||"#7aaacc").replace("#","");return [parseInt(h.slice(0,2),16)/255,parseInt(h.slice(2,4),16)/255,parseInt(h.slice(4,6),16)/255,1]}
+function drawPart(vp,x,y,z,sx,sy,sz,color){const model=matMul(translate(x,y,z),scale(sx,sy,sz));gl.uniformMatrix4fv(locations.mvp,false,matMul(vp,model));gl.uniform4fv(locations.tint,color);gl.drawElements(gl.TRIANGLES,indices.length,gl.UNSIGNED_SHORT,0)}
+function drawAvatar(vp,x,profile){const colors=profile.palette||["#345678","#aaddff"],a=hexColor(colors[0]),b=hexColor(colors[1]);drawPart(vp,x,1.1,0,.32,.48,.2,a);drawPart(vp,x,1.78,0,.25,.25,.25,b);drawPart(vp,x-.43,1.13,0,.12,.48,.13,b);drawPart(vp,x+.43,1.13,0,.12,.48,.13,b);drawPart(vp,x-.17,.43,0,.14,.42,.16,a);drawPart(vp,x+.17,.43,0,.14,.42,.16,a)}
+function renderView(view,frame){const vp=matMul(view.projectionMatrix,view.transform.inverse.matrix);if(view.viewport)gl.viewport(view.viewport.x,view.viewport.y,view.viewport.width,view.viewport.height);else gl.viewport(0,0,canvas.width,canvas.height);gl.clearColor(.025,.055,.095,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);drawPart(vp,0,-.12,0,5,.08,5,[.10,.19,.28,1]);drawAvatar(vp,-1.05,profiles.jarvis);drawAvatar(vp,1.05,profiles.niko)}
+function preview(){if(session)return;if(raf)cancelAnimationFrame(raf);const w=canvas.clientWidth,h=canvas.clientHeight;if(canvas.width!==w*devicePixelRatio||canvas.height!==h*devicePixelRatio){canvas.width=w*devicePixelRatio;canvas.height=h*devicePixelRatio;}const p=perspective(Math.PI/3,canvas.width/canvas.height,.1,100);const v=translate(0,-1.1,-7);renderView({projectionMatrix:p,transform:{inverse:{matrix:v}}});raf=requestAnimationFrame(preview)}
+async function loadProfiles(){const r=await api("/creative/avatars");for(const a of r.avatars)profiles[a.agent_id]=a.profile;drawCards(r.avatars);await loadProposals();preview()}
+function drawCards(items){$("avatars").innerHTML=items.map(a=>'<div class="avatarcard"><b>'+escapeText(a.profile.display_name)+'</b> · '+escapeText(a.agent_id.toUpperCase())+'<br><small>Revision '+a.revision+' · '+escapeText(a.profile.body_style)+' · '+escapeText(a.profile.voice_style)+'</small></div>').join("")}
+
+async function loadProposals(){
+ const r=await api("/creative/avatar-proposals");
+ const root=$("pendingProposals");root.replaceChildren();
+ const heading=document.createElement("h3");heading.textContent="AI proposals awaiting your approval";root.appendChild(heading);
+ if(!r.proposals.length){const empty=document.createElement("small");empty.textContent="No pending proposals. JARVIS and Niko can submit their own avatar ideas here.";root.appendChild(empty);return}
+ for(const p of r.proposals){
+  const card=document.createElement("div");card.className="avatarcard";
+  const title=document.createElement("b");title.textContent=p.profile.display_name+" · "+p.proposed_by.toUpperCase();
+  const detail=document.createElement("small");detail.textContent=" "+p.profile.body_style+" · "+p.profile.voice_style+" · "+p.profile.motion_style;
+  const approve=document.createElement("button");approve.textContent="Approve "+p.agent_id+" avatar";
+  approve.onclick=async()=>{approve.disabled=true;try{const done=await api("/creative/avatars/"+p.agent_id+"/proposals/"+p.proposal_id+"/approve",{method:"POST"});status("proposalStatus","Published "+p.agent_id+" avatar revision "+done.revision+".");await loadProfiles()}catch(e){approve.disabled=false;status("proposalStatus",e.message)}};
+  card.append(title,document.createElement("br"),detail,approve);root.appendChild(card);
+ }
+}
+
+function escapeText(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+async function api(path,options={}){const token=$("token").value.trim();const auth=token?{"Authorization":"Bearer "+token}:{};const r=await fetch(path,{...options,headers:{...auth,"Content-Type":"application/json",...(options.headers||{})}});const body=await r.json().catch(()=>({}));if(!r.ok)throw Error(body.detail||("API error "+r.status));return body}
+$("connect").onclick=async()=>{try{await loadProfiles();$("vr").disabled=false;$("refresh").disabled=false;status("status","Connected. Both virtual identities loaded.");}catch(e){status("status",e.message)}};
+$("refresh").onclick=async()=>{try{await loadProfiles();status("status","Avatar profiles refreshed.")}catch(e){status("status",e.message)}};
+$("agent").onchange=()=>{const p=profiles[$("agent").value]||{};$("display").value=p.display_name||$("agent").value;$("body").value=p.body_style||"adaptive_humanoid";$("colour").value=(p.palette||["#163b68"])[0];$("colour2").value=(p.palette||["#8ccbff","#8ccbff"])[1];$("voice").value=p.voice_style||"calm";$("motion").value=p.motion_style||"measured";$("environment").value=p.environment||"studio"};
+$("propose").onclick=async()=>{try{const id=$("agent").value;const body={proposed_by:"owner",display_name:$("display").value,body_style:$("body").value,palette:[$("colour").value,$("colour2").value],voice_style:$("voice").value,motion_style:$("motion").value,environment:$("environment").value};const r=await api("/creative/avatars/"+id+"/proposals",{method:"POST",body:JSON.stringify(body)});status("proposalStatus","Saved proposal "+r.proposal_id+". Awaiting your approval.");const approve=document.createElement("button");approve.textContent="Approve and publish this avatar";approve.className="secondary";approve.onclick=async()=>{try{const done=await api("/creative/avatars/"+id+"/proposals/"+r.proposal_id+"/approve",{method:"POST"});status("proposalStatus","Published revision "+done.revision+".");await loadProfiles()}catch(e){status("proposalStatus",e.message)}};$("proposalStatus").appendChild(document.createElement("br"));$("proposalStatus").appendChild(approve);}catch(e){status("proposalStatus",e.message)}};
+$("queueVideo").onclick=async()=>{try{const r=await api("/creative/video-jobs",{method:"POST",body:JSON.stringify({prompt:$("prompt").value,mode:$("mode").value,aspect_ratio:$("ratio").value,duration_seconds:Number($("duration").value),reference_assets:$("referenceAsset").value.trim()?[$("referenceAsset").value.trim()]:[]})});status("videoStatus","Brief queued: "+r.job_id+" · "+r.status+". No video provider was called.");const approve=document.createElement("button");approve.textContent="Approve video brief";approve.onclick=async()=>{try{const done=await api("/creative/video-jobs/"+r.job_id+"/approve",{method:"POST"});status("videoStatus","Approval recorded: "+done.status+". Rendering still requires a provider adapter.");}catch(e){status("videoStatus",e.message)}};const cancel=document.createElement("button");cancel.textContent="Cancel brief";cancel.className="secondary";cancel.onclick=async()=>{try{const done=await api("/creative/video-jobs/"+r.job_id+"/cancel",{method:"POST"});status("videoStatus","Video brief "+done.status+".");}catch(e){status("videoStatus",e.message)}};$("videoStatus").appendChild(document.createElement("br"));$("videoStatus").appendChild(approve);$("videoStatus").appendChild(cancel);}catch(e){status("videoStatus",e.message)}};
+$("createWorld").onclick=async()=>{try{const r=await api("/creative/worlds",{method:"POST",body:JSON.stringify({name:$("worldName").value,description:$("worldDescription").value,environment:$("worldType").value,participants:["jarvis","niko"]})});status("worldStatus","World manifest created: "+r.world_id+". The scene is available in this 3D preview.");}catch(e){status("worldStatus",e.message)}};
+document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{document.querySelectorAll(".tab").forEach(t=>t.classList.add("hidden"));$(b.dataset.tab).classList.remove("hidden")});
+$("vr").onclick=async()=>{try{if(!navigator.xr)throw Error("WebXR is not supported in this browser.");if(!await navigator.xr.isSessionSupported("immersive-vr"))throw Error("No immersive VR session is available on this device.");session=await navigator.xr.requestSession("immersive-vr",{optionalFeatures:["local-floor"]});await gl.makeXRCompatible();session.updateRenderState({baseLayer:new XRWebGLLayer(session,gl)});refSpace=await session.requestReferenceSpace("local-floor").catch(()=>session.requestReferenceSpace("local"));session.addEventListener("end",()=>{session=null;preview();status("status","VR session ended.")});const loop=(time,frame)=>{if(!session)return;const pose=frame.getViewerPose(refSpace);if(pose){gl.bindFramebuffer(gl.FRAMEBUFFER,session.renderState.baseLayer.framebuffer);for(const view of pose.views)renderView(view,frame)}session.requestAnimationFrame(loop)};session.requestAnimationFrame(loop);status("status","Immersive VR session active. JARVIS and Niko are in the shared room.");}catch(e){session=null;status("status",e.message)}};
+try{initGL();preview()}catch(e){status("status","3D renderer unavailable: "+e.message)}
+})();
+</script>
+</body>
+</html>

@@ -1,21 +1,18 @@
-#!/bin/bash
-# Quick setup script for JARVIS AI
+#!/usr/bin/env bash
+# Local-first JARVIS API setup. Does not download LLM models automatically.
+set -euo pipefail
 
-echo "=== Setting up JARVIS AI ==="
+ROOT_DIR="$(cd "$(dirname "$0")" && pwd)"
+cd "$ROOT_DIR"
 
-# Install Python dependencies
-echo "Installing Python dependencies..."
-pip install -r requirements.txt
+python -m pip install --upgrade pip
+python -m pip install -r requirements-api.txt
 
-# Check for ollama
-if ! command -v ollama &> /dev/null; then
-    echo "WARNING: ollama not installed. Install from https://ollama.com"
+if ! command -v ollama >/dev/null 2>&1; then
+  echo "Optional: install Ollama separately if you want local LLM inference."
 else
-    echo "Pulling llama3 model..."
-    ollama pull llama3
+  echo "Ollama is installed. Pull a model manually when you are ready, for example: ollama pull llama3"
 fi
 
-echo ""
-echo "=== Backend Ready ==="
-echo "Run: python -m api.bridge    (FastAPI on port 8000)"
-echo "Run: python main.py          (Desktop voice assistant)"
+echo "API dependencies installed."
+echo "Start locally with: python -m uvicorn api.bridge:app --host 127.0.0.1 --port 8000"

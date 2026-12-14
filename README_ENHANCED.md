@@ -1,38 +1,14 @@
-# Enhanced JARVIS AI
+# JARVIS AI — Previous Enhancement Notes
 
-## Android Compatibility Enhancements
-- Updated Flutter app for full device compatibility (mic, permissions, TTS)
-- Added speech_to_text, permission_handler, flutter_tts
-- Runtime permission requests in main.dart
-- Target modern Android SDKs (build after pub get)
+This file is retained as historical planning context. Its older feature claims are not a statement of current runtime capability.
 
-## New Features
-- Multi-Agent System with CrewAI (Planner, Researcher, Critic)
-- Vector Memory with ChromaDB for long-term self-learning
-- Auto-optimization and error logging
-- WebSocket bridge for Electron/Three.js HUD
-- Improved mic support (Bluetooth/external devices)
+For accurate setup instructions, implemented features, security boundaries, and validation status, use the canonical [README](README.md) and [Mobile Build Guide](MOBILE_BUILD.md).
 
-## Setup
+Current implementation status:
+- Local Python assistant and optional Ollama inference.
+- FastAPI bridge with production bearer-token protection.
+- Local ChromaDB memory adapter.
+- Browser HUD and hardened Electron shell.
+- Flutter mobile client with a native-project bootstrap script.
 
-**Backend:**
-- Python 3.11+
-- `pip install -r requirements.txt`
-- `ollama pull llama3`
-- `python -m api.bridge`
-- `python main.py`
-
-**Flutter Android:**
-```bash
-cd JarvisAppFlutter
-flutter pub get
-flutter build apk --release --split-per-abi
-```
-
-Install the APK on your device. Grant microphone permissions.
-
-**For specific device issues:** Share model/Android version for further tweaks.
-
-Web HUD: `cd web && npm start`
-
-> Note: Push changes regularly!
+Not enabled until verified integrations and acceptance tests exist: live Forex feeds/trading, device automation, external research, autonomous self-modification, and multi-agent tool execution.

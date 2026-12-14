@@ -6,32 +6,31 @@ Single file build configuration for Windows EXE
 
 import os
 import sys
+from dotenv import load_dotenv
+
+load_dotenv()
 
 # Ensure we can find modules
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 # Import from core
 from core.brain import AdvancedBrain
-from core.agent import JarvisAgents
-from core.memory import VectorMemory
-from optimizer import Optimizer
 
 # Voice support
 try:
-    import speech_recognition as sr
     import pyttsx3
-    VOICE_AVAILABLE = True
+    TTS_AVAILABLE = True
 except ImportError:
-    VOICE_AVAILABLE = False
+    TTS_AVAILABLE = False
 
 def main():
     print("=" * 50)
-    print("  JARVIS AI - Ultimate Assistant")
+    print("  JARVIS AI - Text Assistant")
     print("=" * 50)
     
     brain = AdvancedBrain()
     
-    print("\nVoice command enabled:", VOICE_AVAILABLE)
+    print("\nText-to-speech available:", TTS_AVAILABLE)
     print("Type 'exit' to quit\n")
     
     while True:
@@ -44,7 +43,7 @@ def main():
             response = brain.process_command(cmd)
             print(f"JARVIS: {response}")
             
-            if VOICE_AVAILABLE:
+            if TTS_AVAILABLE:
                 try:
                     engine = pyttsx3.init()
                     engine.say(response)
