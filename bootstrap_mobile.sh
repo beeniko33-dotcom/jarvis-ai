@@ -26,6 +26,10 @@ trap 'rm -rf "$TEMP_DIR"' EXIT
 GENERATED="$TEMP_DIR/jarvis_app_flutter"
 CUSTOM_KOTLIN_DIR="$TEMP_DIR/custom-kotlin"
 CUSTOM_KOTLIN_SOURCE="$PROJECT_DIR/android/app/src/main/kotlin"
+CUSTOM_IOS_SOURCE="$PROJECT_DIR/ios/Runner/NikoCreatorEngine.swift"
+if [[ -f "$CUSTOM_IOS_SOURCE" ]]; then
+  cp "$CUSTOM_IOS_SOURCE" "$TEMP_DIR/NikoCreatorEngine.swift"
+fi
 if [[ -d "$CUSTOM_KOTLIN_SOURCE" ]]; then
   mkdir -p "$CUSTOM_KOTLIN_DIR"
   cp -R "$CUSTOM_KOTLIN_SOURCE/." "$CUSTOM_KOTLIN_DIR/"
@@ -49,6 +53,11 @@ fi
 rm -rf "$PROJECT_DIR/android" "$PROJECT_DIR/ios"
 cp -R "$GENERATED/android" "$PROJECT_DIR/android"
 cp -R "$GENERATED/ios" "$PROJECT_DIR/ios"
+# Keep the native creator source in the compiled AppDelegate file so the generated
+# Xcode project needs no manually maintained PBX file-reference identifiers.
+if [[ -f "$TEMP_DIR/NikoCreatorEngine.swift" ]] && ! grep -q "final class NikoCreatorEngine" "$PROJECT_DIR/ios/Runner/AppDelegate.swift"; then
+  cat "$TEMP_DIR/NikoCreatorEngine.swift" >> "$PROJECT_DIR/ios/Runner/AppDelegate.swift"
+fi
 
 # Restore app-owned Kotlin sources after Flutter regenerates platform scaffolding.
 if [[ -d "$CUSTOM_KOTLIN_DIR" ]]; then
@@ -159,6 +168,8 @@ plist_path = project / "ios/Runner/Info.plist"
 with plist_path.open("rb") as source:
     info = plistlib.load(source)
 info["CFBundleDisplayName"] = "Niko AI + JARVIS"
+info["MinimumOSVersion"] = "13.0"
+info["UIRequiredDeviceCapabilities"] = ["arm64"]
 info["NSMicrophoneUsageDescription"] = (
     "JARVIS uses the microphone only when you activate voice input."
 )
@@ -225,6 +236,36 @@ gradle = "\n".join(gradle_lines) + "\n"
 gradle_path.write_text(gradle, encoding="utf-8")
 PY
 
+# Register the first-party Niko Creator MethodChannel in the generated iOS host.
+APP_DELEGATE="$PROJECT_DIR/ios/Runner/AppDelegate.swift"
+if [[ -f "$APP_DELEGATE" ]] && ! grep -q "NikoCreatorEngine.register" "$APP_DELEGATE"; then
+  python3 - "$APP_DELEGATE" <<'PY'
+from pathlib import Path
+import re
+import sys
+
+path = Path(sys.argv[1])
+source = path.read_text()
+registration = 'NikoCreatorEngine.register(with: self.registrar(forPlugin: "NikoCreatorEngine")!)'
+# Flutter templates differ across SDK versions. Prefer the traditional plugin
+# registration point; otherwise inject immediately before the superclass launch.
+needles = [
+    "GeneratedPluginRegistrant.register(with: self)",
+    "GeneratedPluginRegistrant.register(with: self)",
+]
+for needle in needles:
+    if needle in source:
+        source = source.replace(needle, needle + "\n    " + registration, 1)
+        break
+else:
+    pattern = r"(\s*)return\s+super\.application\("
+    match = re.search(pattern, source)
+    if not match:
+        raise SystemExit("Unsupported generated AppDelegate.swift: no Flutter registration or superclass launch point.")
+    source = source[:match.start()] + match.group(1) + registration + "\n" + source[match.start():]
+path.write_text(source)
+PY
+fi
 echo "Android and iOS native scaffolding regenerated."
 echo "Previous incomplete platform files are preserved in JarvisAppFlutter/.native-scaffold-backup/."
 echo "Next run: cd JarvisAppFlutter && flutter pub get"

@@ -2,9 +2,9 @@ name: JARVIS AI Multi-Platform Build
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [ main, master, feat/personal-ai-os-foundation, feat/niko-native-creator-ios ]
   pull_request:
-    branches: [ main, master ]
+    branches: [ main, master, feat/personal-ai-os-foundation ]
   release:
     types: [ published ]
 
@@ -76,7 +76,6 @@ jobs:
           path: dist/JARVIS_AI/JARVIS_AI.exe
 
   build-ios:
-    if: github.event_name != 'pull_request'
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
@@ -88,6 +87,8 @@ jobs:
       - working-directory: ./JarvisAppFlutter
         run: |
           flutter pub get
+          flutter analyze --no-fatal-infos
+          flutter test
           flutter build ios --release --no-codesign
       - uses: actions/upload-artifact@v4
         with:
