@@ -38,12 +38,12 @@ class LocalBackendService : Service() {
   val input=sock.getInputStream()
   val first=readHttpLine(input)?:return; val p=first.split(" "); if(p.size<2)return
   val method=p[0]; val path=p[1].substringBefore("?"); var len=0
-  while(true){val line=readHttpLine(input)?:break;if(line.isEmpty())break;if(line.startsWith("Content-Length:",true))len=line.substringAfter(":").trim().toIntOrNull()?:0}
+  while(true){val line=readHttpLine(input)?:break;if(line.isEmpty())break;Log.i("JarvisLocalBackend","request header: $line");if(line.startsWith("Content-Length:",true))len=line.substringAfter(":").trim().toIntOrNull()?:0}
   if(len>8192){send(sock,413,JSONObject().put("detail","Request too large"));return}
   val body=ByteArray(len.coerceAtLeast(0));var off=0
   while(off<body.size){val n=input.read(body,off,body.size-off);if(n<=0)break;off+=n}
   Log.i("JarvisLocalBackend","request method=$method path=$path contentLength=$len bytesRead=$off")
-  val req=try{JSONObject(String(body,0,off,Charsets.UTF_8))}catch(e:Exception){Log.e("JarvisLocalBackend","invalid request JSON",e);JSONObject()}
+  val req=if(method=="POST"&&path=="/command"){try{JSONObject(String(body,0,off,Charsets.UTF_8))}catch(e:Exception){Log.e("JarvisLocalBackend","invalid command JSON; contentLength=$len bytesRead=$off",e);send(sock,400,JSONObject().put("detail","Invalid or empty JSON request body"));return}}else JSONObject()
   when {
    method=="OPTIONS" -> send(sock,200,JSONObject().put("ok",true))
    method=="GET"&&path=="/healthz" -> send(sock,200,JSONObject().put("status","ok").put("service","jarvis-embedded-android"))
