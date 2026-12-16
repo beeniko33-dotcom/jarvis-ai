@@ -82,8 +82,11 @@ jobs:
             # Verify the bundled loopback service actually started and serves requests.
             adb forward tcp:18765 tcp:8765
             curl --fail --silent --show-error http://127.0.0.1:18765/healthz | grep -F '"status":"ok"'
-            COMMAND_RESULT="$(curl --fail --silent --show-error -H 'Content-Type: application/json' -d '{"command":"2 + 2"}' http://127.0.0.1:18765/command)"
-            printf 'command response: %s\n' "$COMMAND_RESULT"
+            COMMAND_RESULT="$(curl --silent --show-error -i -H 'Content-Type: application/json' -d '{"command":"2 + 2"}' http://127.0.0.1:18765/command)"
+            COMMAND_STATUS=$?
+            printf 'command curl status: %s\ncommand response including headers: %s\n' "$COMMAND_STATUS" "$COMMAND_RESULT"
+            adb logcat -d -s JarvisLocalBackend:E AndroidRuntime:E
+            python3 -c 'import json,sys; raw=sys.argv[1].split("\\r\\n\\r\\n",1)[-1]; data=json.loads(raw); assert data.get("response") == "The answer is 4.", data' "$COMMAND_RESULT"
             python3 -c 'import json,sys; data=json.loads(sys.argv[1]); assert data.get("response") == "The answer is 4.", data' "$COMMAND_RESULT"
             HISTORY_RESULT="$(curl --fail --silent --show-error http://127.0.0.1:18765/conversation)"
             printf 'conversation history: %s\n' "$HISTORY_RESULT"
