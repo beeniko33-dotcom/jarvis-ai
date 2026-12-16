@@ -38,7 +38,9 @@ jobs:
           APKSIGNER="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n1)/apksigner"
           AAPT="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n1)/aapt"
           "$APKSIGNER" verify --verbose --print-certs JarvisAppFlutter/build/app/outputs/flutter-apk/app-release.apk
-          "$AAPT" dump badging JarvisAppFlutter/build/app/outputs/flutter-apk/app-release.apk | head -n 5
+          BADGING="$("$AAPT" dump badging JarvisAppFlutter/build/app/outputs/flutter-apk/app-release.apk)"
+          printf '%s\n' "$BADGING" | head -n 8
+          printf '%s\n' "$BADGING" | grep -F "launchable-activity: name='com.jarvis.ai.jarvis_app_flutter.MainActivity'"
       - name: Upload universal QA APK
         uses: actions/upload-artifact@v4
         with:
@@ -70,7 +72,7 @@ jobs:
             adb install -r JarvisAppFlutter/build/app/outputs/flutter-apk/app-release.apk
             adb shell pm path com.jarvis.ai.niko_jarvis_qa
             adb shell am force-stop com.jarvis.ai.niko_jarvis_qa
-            adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p com.jarvis.ai.niko_jarvis_qa
+            adb shell am start -W -n com.jarvis.ai.niko_jarvis_qa/com.jarvis.ai.jarvis_app_flutter.MainActivity
             sleep 8
             adb shell ps -A | grep -F com.jarvis.ai.niko_jarvis_qa || { echo "App process was not present after launch; collecting crash diagnostics."; adb logcat -d -t 800; adb shell dumpsys activity activities; exit 1; }
             adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity'
