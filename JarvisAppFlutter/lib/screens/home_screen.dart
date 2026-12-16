@@ -190,7 +190,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         setState(() => _backendReady = true);
                         _notice(msg);
                       }
-                    } catch (e) { if (mounted) _notice(e.toString().replaceFirst('Exception: ', '')); }
+                    } catch (e) {
+                      if (mounted) {
+                        setState(() => _backendReady = false);
+                        _notice(e.toString().replaceFirst('Exception: ', ''));
+                      }
+                    }
                   },
                   child: const Text('Test backend'),
                 ),
