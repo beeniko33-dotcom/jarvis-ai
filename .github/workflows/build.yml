@@ -79,6 +79,13 @@ jobs:
             mkdir -p artifacts/ui-smoke
             adb exec-out screencap -p > artifacts/ui-smoke/home-screen.png
             test -s artifacts/ui-smoke/home-screen.png
+            # Verify the bundled loopback service actually started and serves requests.
+            adb forward tcp:18765 tcp:8765
+            curl --fail --silent --show-error http://127.0.0.1:18765/healthz | grep -F '"status":"ok"'
+            COMMAND_RESULT="$(curl --fail --silent --show-error -H 'Content-Type: application/json' -d '{"command":"2 + 2"}' http://127.0.0.1:18765/command)"
+            printf '%s\\n' "$COMMAND_RESULT"
+            printf '%s' "$COMMAND_RESULT" | grep -F '"response":"The answer is 4."'
+            curl --fail --silent --show-error http://127.0.0.1:18765/conversation | grep -F 'The answer is 4.'
       - name: Upload Android UI smoke screenshot
         if: always()
         uses: actions/upload-artifact@v4
