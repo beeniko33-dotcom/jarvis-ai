@@ -4,6 +4,7 @@ import android.app.*
 import android.content.Intent
 import android.os.Build
 import android.os.IBinder
+import android.util.Log
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.ServerSocket
@@ -28,7 +29,7 @@ class LocalBackendService : Service() {
  }
  private fun startServer(){ if(running)return; running=true; pool.execute { try {
   server=ServerSocket(8765,32,java.net.InetAddress.getByName("127.0.0.1"))
-  while(running){ val s=server?.accept()?:break; pool.execute{handle(s)} }
+  while(running){ val s=server?.accept()?:break; pool.execute{try{handle(s)}catch(e:Exception){Log.e("JarvisLocalBackend","request handler failed",e);try{s.close()}catch(_:Exception){}}} }
  }catch(_:Exception){running=false} } }
  private fun handle(s:Socket){ s.use { sock ->
   sock.soTimeout=10000
@@ -41,7 +42,8 @@ class LocalBackendService : Service() {
   if(len>8192){send(sock,413,JSONObject().put("detail","Request too large"));return}
   val body=ByteArray(len.coerceAtLeast(0));var off=0
   while(off<body.size){val n=input.read(body,off,body.size-off);if(n<=0)break;off+=n}
-  val req=try{JSONObject(String(body,0,off,Charsets.UTF_8))}catch(_:Exception){JSONObject()}
+  Log.i("JarvisLocalBackend","request method=$method path=$path contentLength=$len bytesRead=$off")
+  val req=try{JSONObject(String(body,0,off,Charsets.UTF_8))}catch(e:Exception){Log.e("JarvisLocalBackend","invalid request JSON",e);JSONObject()}
   when {
    method=="OPTIONS" -> send(sock,200,JSONObject().put("ok",true))
    method=="GET"&&path=="/healthz" -> send(sock,200,JSONObject().put("status","ok").put("service","jarvis-embedded-android"))
