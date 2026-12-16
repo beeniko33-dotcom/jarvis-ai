@@ -76,6 +76,16 @@ jobs:
             sleep 8
             adb shell ps -A | grep -F com.jarvis.ai.niko_jarvis_qa || { echo "App process was not present after launch; collecting crash diagnostics."; adb logcat -d -t 800; adb shell dumpsys activity activities; exit 1; }
             adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity'
+            mkdir -p artifacts/ui-smoke
+            adb exec-out screencap -p > artifacts/ui-smoke/home-screen.png
+            test -s artifacts/ui-smoke/home-screen.png
+      - name: Upload Android UI smoke screenshot
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: niko-jarvis-android-ui-smoke
+          path: artifacts/ui-smoke/home-screen.png
+          if-no-files-found: warn
 
   build-windows:
     if: github.event_name != 'pull_request'
