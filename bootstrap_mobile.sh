@@ -99,7 +99,7 @@ activity.set(f"{{{android_ns}}}launchMode", "singleTop")
 activity.set(f"{{{android_ns}}}theme", "@style/LaunchTheme")
 activity.set(
     f"{{{android_ns}}}configChanges",
-    "orientation|keyboardHidden|keyboard|screenSize|locale|layoutDirection|fontScale|screenDensity|uiMode",
+    "orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode",
 )
 activity.set(f"{{{android_ns}}}hardwareAccelerated", "true")
 activity.set(f"{{{android_ns}}}windowSoftInputMode", "adjustResize")
