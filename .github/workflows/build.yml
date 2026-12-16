@@ -82,12 +82,10 @@ jobs:
             # Verify the bundled loopback service actually started and serves requests.
             adb forward tcp:18765 tcp:8765
             curl --fail --silent --show-error http://127.0.0.1:18765/healthz | grep -F '"status":"ok"'
-            COMMAND_RESULT="$(curl --silent --show-error -i -H 'Content-Type: application/json' -d '{"command":"2 + 2"}' http://127.0.0.1:18765/command)"
-            COMMAND_STATUS=$?
-            printf 'command curl status: %s\ncommand response including headers: %s\n' "$COMMAND_STATUS" "$COMMAND_RESULT"
-            adb logcat -d -s JarvisLocalBackend:E AndroidRuntime:E
-            python3 -c 'import json,sys; raw=sys.argv[1].split("\\r\\n\\r\\n",1)[-1]; data=json.loads(raw); assert data.get("response") == "The answer is 4.", data' "$COMMAND_RESULT"
-            python3 -c 'import json,sys; data=json.loads(sys.argv[1]); assert data.get("response") == "The answer is 4.", data' "$COMMAND_RESULT"
+            curl --silent --show-error -D artifacts/command.headers -o artifacts/command.body -w '%{http_code}' -H 'Content-Type: application/json' -d '{"command":"2 + 2"}' http://127.0.0.1:18765/command > artifacts/command.status
+            printf 'command HTTP status: '; cat artifacts/command.status; printf '\ncommand headers:\n'; cat artifacts/command.headers; printf 'command body:\n'; cat artifacts/command.body
+            adb logcat -d -s JarvisLocalBackend:I JarvisLocalBackend:E AndroidRuntime:E
+            python3 -c 'import json,pathlib; status=pathlib.Path("artifacts/command.status").read_text(); data=json.loads(pathlib.Path("artifacts/command.body").read_text()); assert status == "200", status; assert data.get("response") == "The answer is 4.", data'
             HISTORY_RESULT="$(curl --fail --silent --show-error http://127.0.0.1:18765/conversation)"
             printf 'conversation history: %s\n' "$HISTORY_RESULT"
             python3 -c 'import json,sys; data=json.loads(sys.argv[1]); assert any(m.get("content") == "The answer is 4." for m in data.get("messages", [])), data' "$HISTORY_RESULT"
