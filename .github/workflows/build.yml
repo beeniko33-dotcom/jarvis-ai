@@ -18,7 +18,7 @@ concurrency:
 jobs:
   build-android:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
@@ -45,6 +45,15 @@ jobs:
           name: niko-jarvis-universal-apk
           path: JarvisAppFlutter/build/app/outputs/flutter-apk/app-release.apk
 
+      # GitHub Linux VMs may expose KVM but need the udev rule before QEMU can use it.
+      - name: Enable and verify KVM for Android emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm
+          test -r /dev/kvm && test -w /dev/kvm
+
       # A successful Gradle build alone does not prove Android can install the
       # package. Exercise the actual package manager on Android 10 (API 29).
       - name: Install APK on Android 10 emulator
@@ -54,6 +63,9 @@ jobs:
           arch: x86_64
           profile: pixel_2
           disable-animations: true
+          disable-linux-hw-accel: false
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
           script: |
             adb install -r JarvisAppFlutter/build/app/outputs/flutter-apk/app-release.apk
             adb shell pm path com.jarvis.ai.niko_jarvis_qa
@@ -76,6 +88,7 @@ jobs:
           path: dist/JARVIS_AI/JARVIS_AI.exe
 
   build-ios:
+    if: github.event_name != 'pull_request'
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
