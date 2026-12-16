@@ -83,9 +83,11 @@ jobs:
             adb forward tcp:18765 tcp:8765
             curl --fail --silent --show-error http://127.0.0.1:18765/healthz | grep -F '"status":"ok"'
             COMMAND_RESULT="$(curl --fail --silent --show-error -H 'Content-Type: application/json' -d '{"command":"2 + 2"}' http://127.0.0.1:18765/command)"
-            printf '%s\\n' "$COMMAND_RESULT"
-            printf '%s' "$COMMAND_RESULT" | grep -F '"response":"The answer is 4."'
-            curl --fail --silent --show-error http://127.0.0.1:18765/conversation | grep -F 'The answer is 4.'
+            printf 'command response: %s\n' "$COMMAND_RESULT"
+            python3 -c 'import json,sys; data=json.loads(sys.argv[1]); assert data.get("response") == "The answer is 4.", data' "$COMMAND_RESULT"
+            HISTORY_RESULT="$(curl --fail --silent --show-error http://127.0.0.1:18765/conversation)"
+            printf 'conversation history: %s\n' "$HISTORY_RESULT"
+            python3 -c 'import json,sys; data=json.loads(sys.argv[1]); assert any(m.get("content") == "The answer is 4." for m in data.get("messages", [])), data' "$HISTORY_RESULT"
       - name: Upload Android UI smoke screenshot
         if: always()
         uses: actions/upload-artifact@v4
