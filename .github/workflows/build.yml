@@ -70,6 +70,10 @@ jobs:
             adb install -r JarvisAppFlutter/build/app/outputs/flutter-apk/app-release.apk
             adb shell pm path com.jarvis.ai.niko_jarvis_qa
             adb shell monkey -p com.jarvis.ai.niko_jarvis_qa 1
+            sleep 5
+            APP_PID="$(adb shell pidof -s com.jarvis.ai.niko_jarvis_qa | tr -d '\r')"
+            test -n "$APP_PID"
+            echo "Android app process is running: $APP_PID"
 
   build-windows:
     if: github.event_name != 'pull_request'
