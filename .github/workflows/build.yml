@@ -18,7 +18,7 @@ concurrency:
 jobs:
   build-android:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
@@ -38,12 +38,23 @@ jobs:
           APKSIGNER="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n1)/apksigner"
           AAPT="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n1)/aapt"
           "$APKSIGNER" verify --verbose --print-certs JarvisAppFlutter/build/app/outputs/flutter-apk/app-release.apk
-          "$AAPT" dump badging JarvisAppFlutter/build/app/outputs/flutter-apk/app-release.apk | head -n 5
+          BADGING="$("$AAPT" dump badging JarvisAppFlutter/build/app/outputs/flutter-apk/app-release.apk)"
+          printf '%s\n' "$BADGING" | head -n 8
+          printf '%s\n' "$BADGING" | grep -F "launchable-activity: name='com.jarvis.ai.jarvis_app_flutter.MainActivity'"
       - name: Upload universal QA APK
         uses: actions/upload-artifact@v4
         with:
           name: niko-jarvis-universal-apk
           path: JarvisAppFlutter/build/app/outputs/flutter-apk/app-release.apk
+
+      # GitHub Linux VMs may expose KVM but need the udev rule before QEMU can use it.
+      - name: Enable and verify KVM for Android emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm
+          test -r /dev/kvm && test -w /dev/kvm
 
       # A successful Gradle build alone does not prove Android can install the
       # package. Exercise the actual package manager on Android 10 (API 29).
@@ -54,10 +65,37 @@ jobs:
           arch: x86_64
           profile: pixel_2
           disable-animations: true
+          disable-linux-hw-accel: false
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
           script: |
             adb install -r JarvisAppFlutter/build/app/outputs/flutter-apk/app-release.apk
             adb shell pm path com.jarvis.ai.niko_jarvis_qa
-            adb shell monkey -p com.jarvis.ai.niko_jarvis_qa 1
+            adb shell am force-stop com.jarvis.ai.niko_jarvis_qa
+            adb shell am start -W -n com.jarvis.ai.niko_jarvis_qa/com.jarvis.ai.jarvis_app_flutter.MainActivity
+            sleep 8
+            adb shell ps -A | grep -F com.jarvis.ai.niko_jarvis_qa || { echo "App process was not present after launch; collecting crash diagnostics."; adb logcat -d -t 800; adb shell dumpsys activity activities; exit 1; }
+            adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity'
+            mkdir -p artifacts/ui-smoke
+            adb exec-out screencap -p > artifacts/ui-smoke/home-screen.png
+            test -s artifacts/ui-smoke/home-screen.png
+            # Verify the bundled loopback service actually started and serves requests.
+            adb forward tcp:18765 tcp:8765
+            curl --fail --silent --show-error http://127.0.0.1:18765/healthz | grep -F '"status":"ok"'
+            curl --silent --show-error -D artifacts/command.headers -o artifacts/command.body -w '%{http_code}' -H 'Content-Type: application/json' -d '{"command":"2 + 2"}' http://127.0.0.1:18765/command > artifacts/command.status
+            printf 'command HTTP status: '; cat artifacts/command.status; printf '\ncommand headers:\n'; cat artifacts/command.headers; printf 'command body:\n'; cat artifacts/command.body
+            adb logcat -d -s JarvisLocalBackend:I JarvisLocalBackend:E AndroidRuntime:E
+            python3 -c 'import json,pathlib; status=pathlib.Path("artifacts/command.status").read_text(); data=json.loads(pathlib.Path("artifacts/command.body").read_text()); assert status == "200", status; assert data.get("response") == "The answer is 4.", data'
+            HISTORY_RESULT="$(curl --fail --silent --show-error http://127.0.0.1:18765/conversation)"
+            printf 'conversation history: %s\n' "$HISTORY_RESULT"
+            python3 -c 'import json,sys; data=json.loads(sys.argv[1]); assert any(m.get("content") == "The answer is 4." for m in data.get("messages", [])), data' "$HISTORY_RESULT"
+      - name: Upload Android UI smoke screenshot
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: niko-jarvis-android-ui-smoke
+          path: artifacts/ui-smoke/home-screen.png
+          if-no-files-found: warn
 
   build-windows:
     if: github.event_name != 'pull_request'
@@ -76,6 +114,7 @@ jobs:
           path: dist/JARVIS_AI/JARVIS_AI.exe
 
   build-ios:
+    if: github.event_name != 'pull_request'
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4

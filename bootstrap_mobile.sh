@@ -83,6 +83,43 @@ application = root.find("application")
 if application is None:
     raise SystemExit("Generated Android manifest has no application element.")
 
+# Flutter's generated template can vary across SDK versions. Explicitly declare
+# the launcher activity so the QA APK always has a resolvable MAIN/LAUNCHER entry.
+activity_name = "com.jarvis.ai.jarvis_app_flutter.MainActivity"
+activity = next(
+    (item for item in application.findall("activity")
+     if item.get(f"{{{android_ns}}}name", "").endswith("MainActivity")),
+    None,
+)
+if activity is None:
+    activity = ET.SubElement(application, "activity")
+activity.set(f"{{{android_ns}}}name", activity_name)
+activity.set(f"{{{android_ns}}}exported", "true")
+activity.set(f"{{{android_ns}}}launchMode", "singleTop")
+activity.set(f"{{{android_ns}}}theme", "@style/LaunchTheme")
+activity.set(
+    f"{{{android_ns}}}configChanges",
+    "orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode",
+)
+activity.set(f"{{{android_ns}}}hardwareAccelerated", "true")
+activity.set(f"{{{android_ns}}}windowSoftInputMode", "adjustResize")
+for old_filter in list(activity.findall("intent-filter")):
+    activity.remove(old_filter)
+intent_filter = ET.SubElement(activity, "intent-filter")
+ET.SubElement(intent_filter, "action", {f"{{{android_ns}}}name": "android.intent.action.MAIN"})
+ET.SubElement(intent_filter, "category", {f"{{{android_ns}}}name": "android.intent.category.LAUNCHER"})
+for old_meta in list(activity.findall("meta-data")):
+    if old_meta.get(f"{{{android_ns}}}name") == "io.flutter.embedding.android.NormalTheme":
+        activity.remove(old_meta)
+ET.SubElement(
+    activity,
+    "meta-data",
+    {
+        f"{{{android_ns}}}name": "io.flutter.embedding.android.NormalTheme",
+        f"{{{android_ns}}}resource": "@style/NormalTheme",
+    },
+)
+
 # Keep Android manifest element order valid: permissions, queries, application.
 queries = root.find("queries")
 if queries is not None and list(root).index(queries) > list(root).index(application):
@@ -123,7 +160,7 @@ if speech_action not in existing_actions:
     ET.SubElement(intent, "action", {f"{{{android_ns}}}name": speech_action})
 
 # Register the embedded loopback backend as a non-exported foreground service.
-service_name = ".LocalBackendService"
+service_name = "com.jarvis.ai.jarvis_app_flutter.LocalBackendService"
 if not any(
     item.get(f"{{{android_ns}}}name") == service_name
     for item in application.findall("service")

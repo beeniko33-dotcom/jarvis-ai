@@ -4,6 +4,7 @@ import android.app.*
 import android.content.Intent
 import android.os.Build
 import android.os.IBinder
+import android.util.Log
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.ServerSocket
@@ -28,18 +29,21 @@ class LocalBackendService : Service() {
  }
  private fun startServer(){ if(running)return; running=true; pool.execute { try {
   server=ServerSocket(8765,32,java.net.InetAddress.getByName("127.0.0.1"))
-  while(running){ val s=server?.accept()?:break; pool.execute{handle(s)} }
+  while(running){ val s=server?.accept()?:break; pool.execute{try{handle(s)}catch(e:Exception){Log.e("JarvisLocalBackend","request handler failed",e);try{s.close()}catch(_:Exception){}}} }
  }catch(_:Exception){running=false} } }
  private fun handle(s:Socket){ s.use { sock ->
   sock.soTimeout=10000
-  val input=sock.getInputStream().bufferedReader()
-  val first=input.readLine()?:return; val p=first.split(" "); if(p.size<2)return
+  // Read headers and body from the same raw stream. A BufferedReader can
+  // prefetch POST bytes while reading headers, making the body disappear.
+  val input=sock.getInputStream()
+  val first=readHttpLine(input)?:return; val p=first.split(" "); if(p.size<2)return
   val method=p[0]; val path=p[1].substringBefore("?"); var len=0
-  while(true){val line=input.readLine()?:break;if(line.isEmpty())break;if(line.startsWith("Content-Length:",true))len=line.substringAfter(":").trim().toIntOrNull()?:0}
+  while(true){val line=readHttpLine(input)?:break;if(line.isEmpty())break;Log.i("JarvisLocalBackend","request header: $line");if(line.startsWith("Content-Length:",true))len=line.substringAfter(":").trim().toIntOrNull()?:0}
   if(len>8192){send(sock,413,JSONObject().put("detail","Request too large"));return}
-  val body=CharArray(len.coerceAtLeast(0));var off=0
+  val body=ByteArray(len.coerceAtLeast(0));var off=0
   while(off<body.size){val n=input.read(body,off,body.size-off);if(n<=0)break;off+=n}
-  val req=try{JSONObject(String(body,0,off))}catch(_:Exception){JSONObject()}
+  Log.i("JarvisLocalBackend","request method=$method path=$path contentLength=$len bytesRead=$off")
+  val req=if(method=="POST"&&path=="/command"){try{JSONObject(String(body,0,off,Charsets.UTF_8))}catch(e:Exception){Log.e("JarvisLocalBackend","invalid command JSON; contentLength=$len bytesRead=$off",e);send(sock,400,JSONObject().put("detail","Invalid or empty JSON request body"));return}}else JSONObject()
   when {
    method=="OPTIONS" -> send(sock,200,JSONObject().put("ok",true))
    method=="GET"&&path=="/healthz" -> send(sock,200,JSONObject().put("status","ok").put("service","jarvis-embedded-android"))
@@ -54,6 +58,16 @@ class LocalBackendService : Service() {
    else -> send(sock,404,JSONObject().put("detail","Not found"))
   }
  } }
+ private fun readHttpLine(input:java.io.InputStream):String? {
+  val bytes=java.io.ByteArrayOutputStream()
+  while(true){
+   val b=input.read()
+   if(b<0)return if(bytes.size()==0)null else String(bytes.toByteArray(),Charsets.US_ASCII)
+   if(b==10)break
+   if(b!=13)bytes.write(b)
+  }
+  return String(bytes.toByteArray(),Charsets.US_ASCII)
+ }
  private fun history(role:String,text:String){val a=JSONArray(prefs.getString("history","[]"));a.put(JSONObject().put("role",role).put("content",text).put("created_at",System.currentTimeMillis()));while(a.length()>100)a.remove(0);prefs.edit().putString("history",a.toString()).apply()}
  private fun reply(q:String):String{
   val l=q.lowercase(Locale.ROOT)

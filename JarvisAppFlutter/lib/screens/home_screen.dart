@@ -23,7 +23,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   final _token = TextEditingController();
   final _tts = FlutterTts();
   final _speech = SpeechToText();
-  bool _listening = false, _speechReady = false, _hasToken = false;
+  bool _listening = false, _speechReady = false, _hasToken = false, _backendReady = false;
 
   @override
   void initState() {
@@ -36,6 +36,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       await ApiService.restoreBearerToken();
       if (!mounted) return;
       setState(() => _hasToken = ApiService.hasBearerToken);
+      try {
+        await ApiService().checkConnection();
+        if (mounted) setState(() => _backendReady = true);
+      } catch (_) {
+        if (mounted) setState(() => _backendReady = false);
+      }
       await _tts.setLanguage('en-US');
       await _tts.setSpeechRate(0.92);
       await ref.read(assistantProvider.notifier).loadConversation();
@@ -180,8 +186,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     try {
                       ApiService.setBaseUrl(_url.text);
                       final msg = await ApiService().checkConnection();
-                      if (mounted) _notice(msg);
-                    } catch (e) { if (mounted) _notice(e.toString().replaceFirst('Exception: ', '')); }
+                      if (mounted) {
+                        setState(() => _backendReady = true);
+                        _notice(msg);
+                      }
+                    } catch (e) {
+                      if (mounted) {
+                        setState(() => _backendReady = false);
+                        _notice(e.toString().replaceFirst('Exception: ', ''));
+                      }
+                    }
                   },
                   child: const Text('Test backend'),
                 ),
@@ -189,6 +203,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   onPressed: () {
                     try {
                       ApiService.setBaseUrl(_url.text);
+                      unawaited(ApiService().checkConnection().then((_) {
+                        if (mounted) setState(() => _backendReady = true);
+                      }).catchError((_) {
+                        if (mounted) setState(() => _backendReady = false);
+                      }));
                       Navigator.pop(sheetContext);
                       _notice('Connection settings saved.');
                       unawaited(ref.read(assistantProvider.notifier).loadConversation());
@@ -250,10 +269,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             decoration: BoxDecoration(color: const Color(0xff121c24), borderRadius: BorderRadius.circular(14),
               border: Border.all(color: colors.primary.withOpacity(.18))),
             child: Row(children: [
-              Icon(Icons.circle, size: 9, color: state.isLoading ? Colors.orangeAccent : Colors.greenAccent),
+              Icon(Icons.circle, size: 9, color: state.isLoading ? Colors.orangeAccent : (_backendReady ? Colors.greenAccent : Colors.amberAccent)),
               const SizedBox(width: 9),
-              Expanded(child: Text(state.isLoading ? 'Thinking…' : 'LOCAL BACKEND · READY',
-                style: const TextStyle(fontSize: 11, letterSpacing: 1.1, color: Colors.white70, fontWeight: FontWeight.w600))),
+              Expanded(child: Text(
+                state.isLoading ? 'Thinking…' : (_backendReady ? 'LOCAL BACKEND · READY' : 'OFFLINE FALLBACK · READY'),
+                style: const TextStyle(fontSize: 11, letterSpacing: 1.1, color: Colors.white70, fontWeight: FontWeight.w600),
+              )),
               const Text('ON DEVICE', style: TextStyle(fontSize: 9, color: Colors.white38)),
             ]),
           ),
