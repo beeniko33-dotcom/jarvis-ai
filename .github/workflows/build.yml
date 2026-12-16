@@ -67,13 +67,23 @@ jobs:
           emulator-boot-timeout: 900
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
           script: |
-            adb install -r JarvisAppFlutter/build/app/outputs/flutter-apk/app-release.apk
-            adb shell pm path com.jarvis.ai.niko_jarvis_qa
-            adb shell monkey -p com.jarvis.ai.niko_jarvis_qa 1
-            sleep 5
-            APP_PID="$(adb shell pidof -s com.jarvis.ai.niko_jarvis_qa | tr -d '\r')"
-            test -n "$APP_PID"
-            echo "Android app process is running: $APP_PID"
+            PACKAGE="com.jarvis.ai.niko_jarvis_qa"
+            APK="JarvisAppFlutter/build/app/outputs/flutter-apk/app-release.apk"
+            adb install -r "$APK"
+            adb shell pm path "$PACKAGE"
+            # Launch through Android's package manager and wait for ActivityManager.
+            adb shell am force-stop "$PACKAGE"
+            adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p "$PACKAGE"
+            sleep 8
+            APP_PROCESS="$(adb shell ps -A | grep -F "$PACKAGE" || true)"
+            if [ -z "$APP_PROCESS" ]; then
+              echo "App process was not present after launch; collecting crash diagnostics."
+              adb logcat -d -t 800
+              adb shell dumpsys activity activities
+              exit 1
+            fi
+            echo "$APP_PROCESS"
+            adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity'
 
   build-windows:
     if: github.event_name != 'pull_request'
